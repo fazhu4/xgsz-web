@@ -57,11 +57,11 @@
               <text class="contact-row-label">企业微信</text>
               <text class="contact-row-value" wx:if="{{settings.wecomName}}">{{settings.wecomName}}</text>
               <text class="contact-row-value muted" wx:elif="{{wecomEmpty}}">暂未公布</text>
-              <text class="contact-row-hint" wx:if="{{settings.wecomQr}}">扫码添加企业微信</text>
+              <text class="contact-row-hint" wx:if="{{wecomQrSrc}}">扫码添加企业微信</text>
             </view>
             <text class="contact-row-action" wx:if="{{settings.wecomUrl}}" bindtap="copyWecom">复制链接</text>
           </view>
-          <image class="wecom-qr" wx:if="{{settings.wecomQr}}" src="{{settings.wecomQr}}" mode="aspectFit" />
+          <image class="wecom-qr" wx:if="{{wecomQrSrc}}" src="{{wecomQrSrc}}" mode="aspectFit" />
 
           <view class="contact-row" bindtap="copyEmail" wx:if="{{settings.email}}">
             <view class="contact-row-icon">邮</view>

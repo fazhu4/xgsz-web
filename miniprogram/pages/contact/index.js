@@ -10,6 +10,7 @@ Page({
     page: {},
     global: {},
     settings: {},
+    wecomQrSrc: '',
     dial: '',
     wecomEmpty: true
   },
@@ -40,13 +41,17 @@ Page({
 
   applyContent(content) {
     const settings = content.settings || {};
+    const embeddedQr = app.globalData.embeddedImages && app.globalData.embeddedImages.wecomQr;
+    const embeddedQrPath = app.globalData.embeddedImages && app.globalData.embeddedImages.wecomQrPath;
+    const qrSrc = settings.wecomQr || embeddedQrPath || '';
     this.setData({
       content,
       page: content.pages.contact || {},
       global: content.pages.global || {},
       settings,
+      wecomQrSrc: qrSrc,
       dial: String(settings.phone || '').replace(/[^\d+]/g, ''),
-      wecomEmpty: !(settings.wecomName || settings.wecomQr || settings.wecomUrl)
+      wecomEmpty: !(settings.wecomName || qrSrc || embeddedQr || settings.wecomUrl)
     });
   },
 

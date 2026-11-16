@@ -7,7 +7,7 @@ function envVersion() {
 }
 
 const domains = {
-  develop: 'http://127.0.0.1:8080',
+  develop: 'http://172.17.4.9:8080',
   trial: 'https://your-domain.example.com',
   release: 'https://your-domain.example.com'
 };

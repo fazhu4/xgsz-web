@@ -12,8 +12,9 @@ function displayDate(value) {
   return String(value || '').split('-').filter(Boolean).join('.');
 }
 
-function normalize(raw) {
+function normalize(raw, embeddedImages) {
   const source = raw || {};
+  const embedded = embeddedImages || {};
   const content = Object.assign({}, source);
   const pages = Object.assign({}, source.pages || {});
   const global = Object.assign({}, pages.global || {});
@@ -21,6 +22,14 @@ function normalize(raw) {
   const productsPage = Object.assign({}, pages.products || {});
   const about = Object.assign({}, pages.about || {});
   const contact = Object.assign({}, pages.contact || {});
+  const settings = Object.assign({}, source.settings || {});
+
+  if (/^data:image\//i.test(String(settings.wecomQr || ''))) {
+    embedded.wecomQr = settings.wecomQr;
+    settings.wecomQr = '';
+  } else if (settings.wecomQr) {
+    settings.wecomQr = api.assetUrl(settings.wecomQr);
+  }
 
   global.logo = api.assetUrl(global.logo);
   home.heroImage = api.assetUrl(home.heroImage);
@@ -58,7 +67,7 @@ function normalize(raw) {
     about,
     contact
   });
-  content.settings = source.settings || {};
+  content.settings = settings;
   content.categories = (source.categories || [])
     .filter((category) => category && category.enabled !== false)
     .map((category) => ({ key: category.key || String(category.id), name: category.name }));
