@@ -24,6 +24,11 @@ public class WebsiteApi {
         return BaseResponse.success(Map.of("status","ok","storage","database","database",database,"productService","upstream-ProductServiceImpl"));
     }
     @GetMapping("/public/content") Object publicContent(){return BaseResponse.success(service.content(false));}
+    @GetMapping("/public/wecom-qr") org.springframework.http.ResponseEntity<byte[]> publicWecomQr(){
+        return org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.IMAGE_PNG)
+            .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePublic())
+            .header("X-Content-Type-Options","nosniff").body(service.publicQrImage());
+    }
     @GetMapping("/admin/content") Object adminContent(){return BaseResponse.success(service.content(true));}
     @PostMapping("/admin/{kind:products|services}") @ResponseStatus(HttpStatus.CREATED)
     Object create(@PathVariable String kind,@RequestBody WebsiteService.ContentInput input){return BaseResponse.success(service.save(kind,null,input));}

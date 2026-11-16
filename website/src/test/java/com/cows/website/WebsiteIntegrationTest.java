@@ -50,6 +50,11 @@ class WebsiteIntegrationTest {
         var bytes=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(bitmap,"png",bytes);
         input.put("wecomQr","data:image/png;base64,"+java.util.Base64.getEncoder().encodeToString(bytes.toByteArray()));
         mvc.perform(put("/api/admin/settings").with(user("manager")).with(csrf()).contentType("application/json").content(json.writeValueAsString(input))).andExpect(status().isOk()).andExpect(jsonPath("$.data.wecomQr").isString());
+        mvc.perform(get("/api/public/content")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.settings.wecomQr").value(org.hamcrest.Matchers.startsWith("/api/public/wecom-qr?v=")));
+        var qrResponse=mvc.perform(get("/api/public/wecom-qr")).andExpect(status().isOk())
+            .andExpect(content().contentType("image/png")).andReturn().getResponse();
+        org.junit.jupiter.api.Assertions.assertTrue(qrResponse.getContentAsByteArray().length>0);
         input.put("version",version+2);input.put("phone","");input.put("wecomName","");input.put("wecomQr","");
         mvc.perform(put("/api/admin/settings").with(user("manager")).with(csrf()).contentType("application/json").content(json.writeValueAsString(input))).andExpect(status().isOk());
         mvc.perform(get("/api/public/content")).andExpect(jsonPath("$.data.settings.wecomName").value("")).andExpect(jsonPath("$.data.settings.wecomQr").value(""));

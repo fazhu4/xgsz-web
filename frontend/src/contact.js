@@ -6,7 +6,7 @@ function wecomLink(value) {
 export function companyContacts(settings, {compact=false}={}) {
   const phone=String(settings.phone||'').trim(), name=String(settings.wecomName||'').trim();
   const link=wecomLink(settings.wecomUrl), qr=String(settings.wecomQr||'');
-  const hasQr=/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(qr);
+  const hasQr=/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(qr)||/^\/api\/public\/wecom-qr\?v=\d+$/.test(qr);
   const dial=/^[+\d\s()（）-]+$/.test(phone)&&phone.replace(/\D/g,'').length>=7?phone.replace(/[^+\d]/g,''):'';
   const extras=[settings.email?`<div class="contact-extra"><span>联系邮箱</span><a href="mailto:${html(settings.email)}">${html(settings.email)}</a></div>`:'',settings.address?`<div class="contact-extra"><span>联系地址</span><p>${html(settings.address)}</p></div>`:''].join('');
   const phoneContent=`<div class="contact-method contact-phone"><span class="contact-method-label">咨询电话</span>${phone?`<p class="contact-phone-value">${dial?`<a href="tel:${html(dial)}">${html(phone)}</a>`:html(phone)}</p>${compact?'':'<small>可直接来电沟通业务需求</small>'}`:'<p class="contact-unavailable">暂未公布</p>'}</div>`;

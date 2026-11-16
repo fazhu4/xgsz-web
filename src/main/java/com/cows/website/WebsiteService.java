@@ -42,9 +42,22 @@ public class WebsiteService {
         Map<String,Object> contacts=new LinkedHashMap<>(Map.of("phone","","email","","address","","wecomName","","wecomUrl","","wecomQr","","version",0));
         if(!setting.isEmpty())contacts.putAll(setting.get(0));
         contacts.putAll(catalog.contacts());
+        String qr=Objects.toString(contacts.get("wecomQr"),"");
+        if(!manager && qr.startsWith("data:image/"))contacts.put("wecomQr","/api/public/wecom-qr?v="+contacts.get("version"));
         var result=new LinkedHashMap<String,Object>();result.put("products",productList);result.put("services",serviceList);result.put("settings",contacts);result.put("pages",pages.all());
         for(String key:List.of("categories","brands","certificates","carousels","productCarousels","abouts","businesses","basicInformation"))result.put(key,manager?catalog.list(key):catalog.published(key));
         return result;
+    }
+    @Transactional(readOnly=true)
+    public byte[] publicQrImage() {
+        var rows=db.query("SELECT payload FROM site_content WHERE id='site-settings' AND kind='settings'",(rs,i)->parse(rs.getString(1)));
+        String value=rows.isEmpty()?"":Objects.toString(rows.get(0).get("wecomQr"),"");
+        if(!value.startsWith("data:image/") || value.indexOf(',')<0)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"企业微信二维码未配置");
+        try {
+            return Base64.getDecoder().decode(value.substring(value.indexOf(',')+1));
+        } catch(IllegalArgumentException error) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"企业微信二维码不可用");
+        }
     }
     public record ContentInput(String name, String desc, String category, String tag, List<String> features, String uses, List<String> items, String note, String en, String icon, Boolean published, Long version,String coverImage,List<String> detailImages,String brand,Double salePrice,Double costPrice,Integer stockQuantity) {}
     private String text(String value,int max,boolean required) {
