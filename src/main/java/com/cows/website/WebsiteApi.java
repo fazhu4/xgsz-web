@@ -12,8 +12,8 @@ import java.util.*;
 @RestController
 @RequestMapping("/api")
 public class WebsiteApi {
-    private final WebsiteService service; private final JdbcTemplate db; private final WebsiteThrottle throttle;
-    public WebsiteApi(WebsiteService service,JdbcTemplate db,WebsiteThrottle throttle) {this.service=service;this.db=db;this.throttle=throttle;}
+    private final WebsiteService service; private final JdbcTemplate db; private final WebsiteThrottle throttle; private final WebsiteMarket market;
+    public WebsiteApi(WebsiteService service,JdbcTemplate db,WebsiteThrottle throttle,WebsiteMarket market) {this.service=service;this.db=db;this.throttle=throttle;this.market=market;}
     @GetMapping("/health") Object health(){
         if(db.queryForObject("SELECT COUNT(*) FROM site_metadata WHERE name IN ('initial-content-v1','cms-catalog-v1')",Integer.class)!=2)
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"数据服务正在初始化");
@@ -23,13 +23,22 @@ public class WebsiteApi {
         });
         return BaseResponse.success(Map.of("status","ok","storage","database","database",database,"productService","upstream-ProductServiceImpl"));
     }
-    @GetMapping("/public/content") Object publicContent(){return BaseResponse.success(service.content(false));}
+    private Object content(boolean manager){var content=service.content(manager);content.put("market",market.list(manager));content.put("marketSettings",market.settings());content.put("marketCatalog",market.catalog(manager));return BaseResponse.success(content);}
+    @GetMapping("/public/content") Object publicContent(){return content(false);}
+    @GetMapping("/public/market/price-history") Object marketPriceHistory(
+        @RequestParam(required=false) String keyword,
+        @RequestParam(required=false) String itemId,
+        @RequestParam(required=false) String category,
+        @RequestParam(required=false) String metric,
+        @RequestParam(required=false) String from,
+        @RequestParam(required=false) String to
+    ){return BaseResponse.success(market.priceHistory(keyword,itemId,category,metric,from,to));}
     @GetMapping("/public/wecom-qr") org.springframework.http.ResponseEntity<byte[]> publicWecomQr(){
         return org.springframework.http.ResponseEntity.ok().contentType(org.springframework.http.MediaType.IMAGE_PNG)
             .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePublic())
             .header("X-Content-Type-Options","nosniff").body(service.publicQrImage());
     }
-    @GetMapping("/admin/content") Object adminContent(){return BaseResponse.success(service.content(true));}
+    @GetMapping("/admin/content") Object adminContent(){return content(true);}
     @PostMapping("/admin/{kind:products|services}") @ResponseStatus(HttpStatus.CREATED)
     Object create(@PathVariable String kind,@RequestBody WebsiteService.ContentInput input){return BaseResponse.success(service.save(kind,null,input));}
     @PutMapping("/admin/{kind:products|services}/{id}") Object update(@PathVariable String kind,@PathVariable String id,@RequestBody WebsiteService.ContentInput input){return BaseResponse.success(service.save(kind,id,input));}

@@ -93,6 +93,10 @@ Page({
     nav.openProducts('', '');
   },
 
+  openMarket() {
+    nav.openMarket();
+  },
+
   openProduct(event) {
     nav.openProduct(event.currentTarget.dataset.id);
   },

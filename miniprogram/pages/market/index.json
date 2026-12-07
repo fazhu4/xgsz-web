@@ -1,0 +1,10 @@
+{
+  "navigationBarTitleText": "算力市场",
+  "navigationBarBackgroundColor": "#ffffff",
+  "navigationBarTextStyle": "black",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "price-trend": "/components/price-trend/index"
+  }
+}

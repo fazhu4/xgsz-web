@@ -7,9 +7,17 @@ function openProducts(solutionKey, categoryKey) {
   wx.switchTab({ url: '/pages/products/index' });
 }
 
+function openMarket() {
+  wx.switchTab({ url: '/pages/market/index' });
+}
+
 function openServices(serviceId) {
   if (serviceId) app().globalData.pendingService = serviceId;
   wx.switchTab({ url: '/pages/services/index' });
+}
+
+function openAbout() {
+  wx.navigateTo({ url: '/pages/about/index' });
 }
 
 function openContact() {
@@ -25,9 +33,10 @@ function openProduct(productId) {
   wx.navigateTo({ url: '/pages/product-detail/index?id=' + encodeURIComponent(productId) });
 }
 
-function openInquiry(intent) {
+function openInquiry(intent, message) {
   wx.navigateTo({
     url: '/pages/inquiry/index?intent=' + encodeURIComponent(intent || '业务咨询')
+      + (message ? '&message=' + encodeURIComponent(message) : '')
   });
 }
 
@@ -60,7 +69,9 @@ function copy(value, label) {
 
 module.exports = {
   openProducts,
+  openMarket,
   openServices,
+  openAbout,
   openContact,
   openPartners,
   openProduct,

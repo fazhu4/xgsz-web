@@ -19,7 +19,7 @@ public class WebsiteConfig {
     @Bean org.springframework.boot.web.servlet.ServletListenerRegistrationBean<WebsiteSessions> websiteSessionListener(WebsiteSessions sessions){return new org.springframework.boot.web.servlet.ServletListenerRegistrationBean<>(sessions);}
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
     @Bean org.springframework.security.core.userdetails.UserDetailsService userDetails() { return username -> { throw new org.springframework.security.core.userdetails.UsernameNotFoundException("请使用官网登录入口"); }; }
-    @Bean ApplicationRunner seed(WebsiteService service, WebsiteCatalog catalog, WebsitePages pages) { return args -> { catalog.seed(); pages.seed(); service.seed(); }; }
+    @Bean ApplicationRunner seed(WebsiteService service, WebsiteCatalog catalog, WebsitePages pages, WebsiteMarket market) { return args -> { catalog.seed(); pages.seed(); service.seed(); market.seed(); }; }
     @Bean SecurityFilterChain security(HttpSecurity http, ObjectMapper json,org.springframework.jdbc.core.JdbcTemplate db) throws Exception {
         http.addFilterBefore(new WebsiteSessionGuard(db),org.springframework.security.web.access.intercept.AuthorizationFilter.class);
         http.authorizeHttpRequests(auth -> auth

@@ -1,0 +1,161 @@
+.trend-card {
+  background: #ffffff;
+  border: 1rpx solid #cfe2e2;
+  border-radius: 18rpx;
+  padding: 18rpx 20rpx;
+  margin-bottom: 16rpx;
+  box-shadow: 0 3rpx 12rpx rgba(16, 39, 49, 0.04);
+}
+
+.trend-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.trend-header-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.trend-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.trend-badge {
+  flex-shrink: 0;
+  padding: 3rpx 10rpx;
+  border-radius: 6rpx;
+  background: #087f78;
+  color: #ffffff;
+  font-size: 20rpx;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.trend-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #102731;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trend-subtitle {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #087f78;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trend-toggle {
+  flex-shrink: 0;
+  padding: 8rpx 16rpx;
+  border-radius: 24rpx;
+  background: #eaf6f5;
+  border: 1rpx solid #c4e4e1;
+  color: #087f78;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.trend-body {
+  margin-top: 16rpx;
+  padding-top: 14rpx;
+  border-top: 1rpx solid #edf4f4;
+}
+
+.trend-tabs-scroll {
+  width: 100%;
+  white-space: nowrap;
+  margin-bottom: 12rpx;
+}
+
+.trend-tabs {
+  display: inline-flex;
+  gap: 10rpx;
+}
+
+.trend-tab {
+  flex-shrink: 0;
+  padding: 8rpx 16rpx;
+  border-radius: 10rpx;
+  background: #f4f8f8;
+  border: 1rpx solid #ddeaea;
+  color: #36525a;
+  font-size: 22rpx;
+}
+
+.trend-tab.is-active {
+  background: #eaf6f5;
+  border-color: #087f78;
+  color: #087f78;
+  font-weight: 650;
+}
+
+.trend-canvas-wrap {
+  width: 100%;
+  height: 260rpx;
+  border: 1rpx solid #e7f0f0;
+  border-radius: 12rpx;
+  background: #fcfefe;
+  overflow: hidden;
+}
+
+.trend-canvas {
+  width: 100%;
+  height: 260rpx;
+  display: block;
+}
+
+.trend-readout {
+  margin-top: 12rpx;
+  padding: 12rpx 14rpx;
+  border-radius: 10rpx;
+  background: #f5f9f9;
+}
+
+.trend-readout-main {
+  display: block;
+  font-size: 23rpx;
+  color: #102731;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.trend-readout-hint {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #6c8289;
+  line-height: 1.4;
+}
+
+.trend-state {
+  padding: 20rpx 8rpx;
+  text-align: center;
+  font-size: 23rpx;
+  color: #546e75;
+}
+
+.trend-error {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16rpx;
+  color: #9e4332;
+}
+
+.trend-retry {
+  color: #087f78;
+  font-weight: 600;
+  text-decoration: underline;
+}

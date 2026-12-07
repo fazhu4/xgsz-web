@@ -41,7 +41,7 @@ Component({
       nav.openServices(event.currentTarget.dataset.id);
     },
     openAbout() {
-      wx.switchTab({ url: '/pages/about/index' });
+      nav.openAbout();
     },
     openPartners() {
       nav.openPartners();

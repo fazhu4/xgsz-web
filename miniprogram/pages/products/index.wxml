@@ -20,6 +20,7 @@
         <text class="crumb">首页 / {{page.solutionsTitle || '产品与解决方案'}}</text>
         <text class="subhero-title">{{page.heroTitle}}</text>
         <text class="subhero-desc">{{page.heroDesc}}</text>
+        <view class="market-entry"><navigator class="btn btn-ghost" open-type="switchTab" url="/pages/market/index">查看算力报价</navigator></view>
       </view>
     </view>
 

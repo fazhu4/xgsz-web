@@ -1,17 +1,33 @@
 const config = require('../config');
 
 let contentCache = null;
+let sessionCookie = '';
+
+function captureCookie(response) {
+  const list = Array.isArray(response.cookies) && response.cookies.length
+    ? response.cookies
+    : response.header && (response.header['Set-Cookie'] || response.header['set-cookie'])
+      ? [response.header['Set-Cookie'] || response.header['set-cookie']]
+      : [];
+  const pairs = list
+    .map((entry) => String(entry || '').split(';')[0].trim())
+    .filter((pair) => pair.includes('='));
+  if (pairs.length) sessionCookie = pairs.join('; ');
+}
 
 function request(path, options) {
   const settings = options || {};
+  const headers = Object.assign({ 'content-type': 'application/json' }, settings.header || {});
+  if (sessionCookie && !headers.Cookie) headers.Cookie = sessionCookie;
   return new Promise((resolve, reject) => {
     wx.request({
       url: config.baseUrl + path,
       method: settings.method || 'GET',
       data: settings.data,
       timeout: config.requestTimeout,
-      header: Object.assign({ 'content-type': 'application/json' }, settings.header || {}),
+      header: headers,
       success(response) {
+        captureCookie(response);
         const body = response.data || {};
         if (response.statusCode >= 200 && response.statusCode < 300 && body.code === 0) {
           resolve(body.data);
@@ -35,6 +51,14 @@ function getContent(force) {
     contentCache = data;
     return data;
   });
+}
+
+function getPriceHistory(params) {
+  const query = Object.keys(params || {})
+    .filter((key) => params[key] !== undefined && params[key] !== null && String(params[key]).trim() !== '')
+    .map((key) => encodeURIComponent(key) + '=' + encodeURIComponent(String(params[key]).trim()))
+    .join('&');
+  return request('/api/public/market/price-history' + (query ? '?' + query : ''));
 }
 
 function clearContent() {
@@ -75,6 +99,7 @@ function assetUrl(path) {
 module.exports = {
   request,
   getContent,
+  getPriceHistory,
   clearContent,
   getSession,
   submitInquiry,

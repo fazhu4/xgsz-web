@@ -1,0 +1,205 @@
+<view class="gpu-page market-page">
+  <view class="market-header">
+    <view class="market-notice">
+      <text class="notice-tag">报价说明</text>
+      <text class="notice-text">算力租赁 8 卡整机固定报价，1–7 卡按单卡月价累加；整机、显卡与内存条为现货/定制参考价，暂无报价支持直接询价。</text>
+    </view>
+
+    <scroll-view scroll-x class="market-cat-scroll" enable-flex>
+      <view class="market-cat-row">
+        <view
+          wx:for="{{categories}}"
+          wx:key="key"
+          class="market-cat-tab {{category === item.key ? 'active' : ''}}"
+          data-key="{{item.key}}"
+          bindtap="selectCategory"
+        >
+          <text class="cat-name">{{item.name}}</text>
+          <text class="cat-count">{{item.countText}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="market-search">
+      <view class="search-icon">⌕</view>
+      <input
+        class="search-input"
+        placeholder="搜型号或品牌，例如 5090、H20、PRO 6000、DDR5"
+        value="{{keyword}}"
+        bindinput="search"
+        confirm-type="search"
+      />
+      <view wx:if="{{keyword}}" class="search-clear" bindtap="clearKeyword">✕</view>
+    </view>
+
+    <view class="market-hot-row">
+      <text class="hot-label">价格走势：</text>
+      <view
+        wx:for="{{hotKeywords}}"
+        wx:key="*this"
+        class="hot-chip {{keyword === item ? 'active' : ''}}"
+        data-tag="{{item}}"
+        bindtap="tapHotTag"
+      >{{item}}</view>
+    </view>
+
+    <view wx:if="{{category === 'rental'}}" class="gpu-switch market-billing-switch">
+      <view
+        wx:for="{{modes}}"
+        wx:key="id"
+        class="gpu-switch-item {{billing === item.id ? 'active' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="setBilling"
+      >{{item.label}}</view>
+    </view>
+
+    <view class="market-toolbar-wrap">
+      <view class="market-sort-bar">
+        <view class="sort-pills">
+          <view
+            wx:for="{{sorts}}"
+            wx:key="id"
+            class="sort-pill {{sortIndex === index ? 'active' : ''}}"
+            data-index="{{index}}"
+            bindtap="selectSort"
+          >{{item.label}}</view>
+        </view>
+        <view class="filter-toggle-btn {{showFilters || activeFilterCount > 0 ? 'active' : ''}}" bindtap="toggleFilters">
+          <text>筛选</text>
+          <text wx:if="{{activeFilterCount > 0}}" class="filter-dot">{{activeFilterCount}}</text>
+        </view>
+      </view>
+
+      <view wx:if="{{showFilters}}" class="filter-drawer">
+        <view wx:if="{{brands.length > 1}}" class="drawer-section">
+          <text class="drawer-label">{{category === 'rental' ? '芯片品牌' : '品牌/平台'}}</text>
+          <view class="drawer-chips">
+            <view
+              wx:for="{{brands}}"
+              wx:key="*this"
+              class="drawer-chip {{brandIndex === index ? 'active' : ''}}"
+              data-index="{{index}}"
+              bindtap="selectBrand"
+            >{{item}}</view>
+          </view>
+        </view>
+
+        <view wx:if="{{category === 'rental' && memories.length > 1}}" class="drawer-section">
+          <text class="drawer-label">单卡显存</text>
+          <view class="drawer-chips">
+            <view
+              wx:for="{{memories}}"
+              wx:key="*this"
+              class="drawer-chip {{memoryIndex === index ? 'active' : ''}}"
+              data-index="{{index}}"
+              bindtap="selectMemory"
+            >{{item}}</view>
+          </view>
+        </view>
+
+        <view wx:if="{{category === 'rental'}}" class="drawer-section">
+          <text class="drawer-label">试算卡数（1–8 卡）</text>
+          <view class="drawer-chips">
+            <view
+              wx:for="{{cardCounts}}"
+              wx:key="*this"
+              class="drawer-chip {{cards === item ? 'active' : ''}}"
+              data-count="{{item}}"
+              bindtap="selectCards"
+            >{{item}} 卡</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="market-summary-strip">
+        <text class="summary-left">{{activeCategoryName}} · 共 {{rows.length}} 项</text>
+        <text wx:if="{{category === 'rental'}}" class="summary-right">当前：{{cards}} 卡 · {{billingLabel}}</text>
+        <text wx:else class="summary-right">{{activeCategoryDesc}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="market-trend-mount">
+    <price-trend keyword="{{keyword}}" collapsible="{{true}}" default-expanded="{{false}}" />
+  </view>
+
+  <view class="market-list">
+    <view wx:if="{{error}}" class="market-empty">
+      <text class="empty-title">{{error}}</text>
+      <button class="gpu-btn gpu-btn-ghost retry-btn" bindtap="load">重新加载</button>
+    </view>
+
+    <view wx:elif="{{loading}}" class="market-empty">
+      <text class="empty-sub">正在加载{{activeCategoryName}}目录…</text>
+    </view>
+
+    <view wx:elif="{{emptyState === 'reserved'}}" class="market-empty">
+      <text class="empty-title">{{activeCategoryName}}即将上架</text>
+      <text class="empty-sub">{{activeCategoryDesc || '该品类资源正在整理上架，如需采购或定制可直接发起询价。'}}</text>
+      <button class="gpu-btn gpu-btn-primary retry-btn" bindtap="openInquiry">立即发起询价</button>
+    </view>
+
+    <view wx:elif="{{emptyState === 'no-match'}}" class="market-empty">
+      <text class="empty-title">当前分类下暂无匹配商品</text>
+      <text class="empty-sub">可以尝试清除搜索/筛选条件，或切换到其它有结果的分类。</text>
+      <view wx:if="{{otherCatHits.length}}" class="other-hits-row">
+        <view
+          wx:for="{{otherCatHits}}"
+          wx:key="key"
+          class="other-hit-chip"
+          data-key="{{item.key}}"
+          bindtap="jumpCategory"
+        >{{item.name}} ({{item.matchCount}})</view>
+      </view>
+      <button class="gpu-btn gpu-btn-ghost retry-btn" bindtap="clearFilters">重置条件</button>
+    </view>
+
+    <block wx:else>
+      <view
+        wx:for="{{rows}}"
+        wx:key="id"
+        class="gpu-panel market-card"
+        data-id="{{item.id}}"
+        bindtap="openGpu"
+      >
+        <view class="card-top-meta">
+          <text class="card-brand">{{item.brand}}{{item.priceDate ? ' · ' + item.priceDate + ' 更新' : ''}}</text>
+          <text class="gpu-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
+        </view>
+
+        <view class="card-title">{{item.name}}</view>
+
+        <view class="card-tags">
+          <text wx:if="{{item.stockText}}" class="gpu-pill pill-stock">{{item.stockText}}</text>
+          <text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="tag" class="gpu-pill">{{tag}}</text>
+        </view>
+
+        <view class="card-main">
+          <view class="gpu-grid-tile card-tile {{item.imageUrl ? 'has-poster' : ''}}">
+            <image wx:if="{{item.imageUrl}}" class="card-poster-img" src="{{item.imageUrl}}" mode="aspectFill" lazy-load="{{true}}" />
+            <block wx:else>
+              <text class="tile-model">{{item.tileText}}</text>
+              <text class="tile-sub">{{item.tileSub}}</text>
+            </block>
+          </view>
+
+          <view class="card-info">
+            <text class="card-price-label">{{item.priceLabel}}</text>
+            <view class="gpu-amount card-amount {{item.isUnquoted ? 'is-unquoted' : ''}}">
+              <text wx:if="{{item.pricePrefix}}" class="prefix">{{item.pricePrefix}}</text>
+              <text class="value">{{item.priceValue}}</text>
+              <text class="suffix">{{item.priceSuffix}}</text>
+            </view>
+            <text wx:if="{{item.exactPriceLine}}" class="card-spec">{{item.exactPriceLine}}</text>
+            <text class="card-use">{{item.useLine}}</text>
+          </view>
+        </view>
+
+        <view class="card-footer">
+          <text class="card-footer-note">{{item.footerNote}}</text>
+          <text class="card-footer-cta">查看详情 ›</text>
+        </view>
+      </view>
+    </block>
+  </view>
+</view>

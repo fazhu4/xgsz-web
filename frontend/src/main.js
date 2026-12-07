@@ -7,6 +7,8 @@ import { aboutPage as renderAboutPage } from './about.js';
 import './cms-site.css';
 import './offerings.css';
 import './visual-polish.css';
+import './market.css';
+import { marketPage, mountMarket } from './market.js';
 import { offeringsPage,platformLinks } from './offerings.js';
 import { orderProducts } from './product-order.js';
 let categories=[],industries=[],pages={};
@@ -35,10 +37,15 @@ const serverVisuals={
   gpu:{src:'/assets/server-gpu.svg',alt:'GPU 服务器整机方案示意'},
   domestic:{src:'/assets/server-domestic.svg',alt:'国产算力服务器整机方案示意'}
 };
+const homeProductTitles={general:'通用服务器租售',gpu:'GPU 服务器租售',domestic:'国产算力租售'};
 function productArt(kind,label='') {
   return `<div class="product-art art-${kind}" aria-hidden="true"><div class="art-grid"></div><div class="server-stack">${[0, 1, 2].map(i => `<div class="server-unit"><span class="server-grille"></span><span class="server-grille"></span><span class="server-disks"><i></i><i></i><i></i><i></i></span><span class="server-led"></span></div>`).join('')}</div><span class="art-label">${label}</span><span class="art-orbit"></span></div>`;
 }
-function productCard(p){return `<article class="product-card">${p.coverImage?`<img class="cms-product-cover" src="${p.coverImage}" alt="${p.name}" loading="lazy">`:productArt(p.kind,p.en||p.name)}<div class="product-body"><span class="product-tag">${p.tag}</span><h3>${p.name}</h3><p>${p.desc}</p>${p.features.length?`<ul class="product-features">${p.features.map(feature=>`<li>${icon('check')}${feature}</li>`).join('')}</ul>`:''}<div class="product-uses"><span>适用方向</span><p>${p.uses}</p></div><div class="product-bottom"><span>${p.brand||'按需沟通配置'}</span><button data-product="${p.id}" aria-label="了解配置：${p.name}">了解配置 ${arrow}</button></div></div></article>`;}
+function productCard(p){
+  const models=serverCategoryEntries().find(entry=>entry.id===p.category)?.items||[];
+  const title=homeProductTitles[p.category]||p.name;
+  return `<article class="product-card">${p.coverImage?`<img class="cms-product-cover" src="${p.coverImage}" alt="${p.name}" loading="lazy">`:productArt(p.kind,p.en||p.name)}<div class="product-body"><span class="product-tag">${p.tag}</span><h3>${title}</h3><p>${p.desc}</p>${models.length?`<div class="product-model-block"><span>可沟通的型号与方向</span><p>${models.join(' / ')}</p></div>`:''}<div class="product-uses"><span>适用方向</span><p>${p.uses}</p></div><div class="product-bottom"><span>${p.brand||'按需沟通配置'}</span><button data-product="${p.id}" aria-label="了解配置：${title}">了解配置 ${arrow}</button></div></div></article>`;
+}
 function categoryTabs(label='产品类别', includeAll=true) { const items=includeAll?categories:categories.filter(category=>category.id!=='all'); return `<div class="category-tabs" role="tablist" aria-label="${label}">${items.map(c => `<button type="button" id="category-tab-${c.id}" role="tab" tabindex="${c.id === currentFilter?0:-1}" aria-selected="${c.id === currentFilter}" aria-controls="product-grid" data-filter="${c.id}">${c.name}</button>`).join('')}</div>`; }
 function serverCategoryEntries(){
   const groups=(content.pages.products.solutionGroups||[]).find(solution=>solution.key==='servers')?.groups||[];
@@ -97,8 +104,9 @@ function render({preserveView=false}={}) {
   const selectedSolution=preserveView?currentSolution:query.get('solution');
   currentSolution=content.pages.products.solutionGroups?.some(solution=>solution.key===selectedSolution)?selectedSolution:'servers';
   closeDialog();
-  const pageRenderers = { '/': homePage, '/products': productsPage, '/services': () => servicesPage(query), '/partners': partnersPage, '/about': aboutPage, '/contact': () => contactPage({settings:content.settings,page:pages.contact,global:pages.global,subhero,arrow}) };
+  const pageRenderers = { '/': homePage, '/market': () => marketPage({catalog:content.market,catalogData:content.marketCatalog,settings:content.marketSettings}), '/products': productsPage, '/services': () => servicesPage(query), '/partners': partnersPage, '/about': aboutPage, '/contact': () => contactPage({settings:content.settings,page:pages.contact,global:pages.global,subhero,arrow}) };
   app.innerHTML = `${header(route)}${(pageRenderers[route] || homePage)()}${footer()}`;
+  if(route==='/market')mountMarket({showDialog,showInquiry});
   const title = navItems.find(([path]) => path === route)?.[1] || '首页';
   document.title = `${title} · ${content.pages.global.name}`;
   window.scrollTo({ top: preserveView?previousScroll:0, behavior: 'instant' });
@@ -109,6 +117,10 @@ function showDialog(title, content, cls = '') {
   dialog.setAttribute('aria-labelledby', 'dialog-title');
   dialog.innerHTML = `<button class="modal-close" aria-label="关闭弹窗">${icon('close')}</button><div class="modal-inner"><h2 id="dialog-title">${title}</h2>${content}</div>`;
   document.body.append(dialog); dialog.showModal(); document.body.classList.add('modal-open');
+  if(import.meta.env.MODE==='demo'&&dialog.querySelector('#inquiry-form')){
+    dialog.querySelector('.demo-notice').textContent='本地预览：可查看咨询内容，信息不会提交或保存。';
+    const submit=dialog.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='本地预览，暂不提交';
+  }
   dialog.addEventListener('cancel', () => { document.body.classList.remove('modal-open'); });
   dialog.addEventListener('click', e => { if (e.target === dialog && (e.clientX < dialog.getBoundingClientRect().left || e.clientX > dialog.getBoundingClientRect().right || e.clientY < dialog.getBoundingClientRect().top || e.clientY > dialog.getBoundingClientRect().bottom)) closeDialog(); });
   dialog.addEventListener('close', () => { dialog.remove(); if (!document.querySelector('dialog[open]')) { document.body.classList.remove('modal-open');renderUpdatedContent();restoreFocus(lastFocus); } });
@@ -185,7 +197,7 @@ window.addEventListener('hashchange', () => { if (location.hash === '#home-produ
 function applyContent(next){
   const nextProducts=orderProducts(publicRecords(next.products),next.productCarousels),nextServices=publicRecords(next.services),nextPages=escapeTree(next.pages);
   const nextCategories=[{id:'all',name:'全部产品'},...publicRecords(next.categories).map(category=>({id:category.key,name:category.name}))];
-  const nextNavigation=[['/','首页'],['/products',nextPages.global.productsNav],['/services',nextPages.global.servicesNav],['/partners',nextPages.global.partnersNav],['/about',nextPages.global.aboutNav],['/contact',nextPages.global.contactNav]];
+  const nextNavigation=[['/','首页'],['/products',nextPages.global.productsNav],['/market','算力市场'],['/services',nextPages.global.servicesNav],['/partners',nextPages.global.partnersNav],['/about',nextPages.global.aboutNav],['/contact',nextPages.global.contactNav]];
   document.querySelector('meta[name="description"]').content=next.pages.home.heroDesc.replaceAll('\n',' ');
   let favicon=document.querySelector('link[rel="icon"]');
   if(next.pages.global.logo){if(!favicon){favicon=document.createElement('link');favicon.rel='icon';document.head.append(favicon);}favicon.href=next.pages.global.logo;favicon.removeAttribute('type');}else favicon?.remove();

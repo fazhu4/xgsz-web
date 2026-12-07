@@ -15,7 +15,7 @@ export async function api(path, options = {}) {
   try { result = await response.json(); }
   catch { throw new Error('服务响应异常，请确认后端已启动。'); }
   if (!response.ok || result.code !== 0) { const error = new Error(result.message || '操作失败，请重试。'); error.status = response.status; throw error; }
-  if(method!=='GET'&&/^\/admin\/(products|services|settings|pages|catalog)(\/|$)/.test(path))contentUpdates?.postMessage('content-updated');
+  if(method!=='GET'&&/^\/admin\/(products|services|settings|pages|catalog|market|market-settings)(\/|$)/.test(path))contentUpdates?.postMessage('content-updated');
   return result.data;
 }
 export async function sessionState() { const data = await api('/auth/session'); csrf = data.csrf; return data; }

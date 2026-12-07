@@ -1,4 +1,11 @@
 /* Keep reading and editing legible without changing the established visual identity. */
+.product-card .product-body>p{min-height:0;margin-bottom:16px}
+.product-card .product-model-block{margin:17px 0 0;padding-top:15px;border-top:1px solid #e4ecee}
+.product-card .product-model-block>span{display:block;font-size:12px;color:#6b838c}
+.product-card .product-model-block>p{margin:7px 0 0;font-size:13px;line-height:1.75;color:#365761;overflow-wrap:anywhere}
+.product-card .product-uses{margin-top:16px}
+.product-card .product-uses>span{display:block;font-size:12px;color:#6b838c}
+.product-card .product-uses>p{margin:6px 0 0;font-size:13px;line-height:1.75;color:#365761}
 .offering-section:not(:has(.offering-hardware)) .offering-group-grid{align-items:start}
 .offering-heading p{max-width:65ch}
 .offering-group-grid>article:only-child .offering-items li{min-height:44px;display:inline-flex;align-items:center}

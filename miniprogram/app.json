@@ -7,6 +7,8 @@
     "pages/contact/index",
     "pages/partners/index",
     "pages/product-detail/index",
+    "pages/market/index",
+    "pages/market-detail/index",
     "pages/inquiry/index"
   ],
   "window": {
@@ -35,16 +37,16 @@
         "selectedIconPath": "assets/tab-products-active.png"
       },
       {
+        "pagePath": "pages/market/index",
+        "text": "市场",
+        "iconPath": "assets/tab-market.png",
+        "selectedIconPath": "assets/tab-market-active.png"
+      },
+      {
         "pagePath": "pages/services/index",
         "text": "服务",
         "iconPath": "assets/tab-services.png",
         "selectedIconPath": "assets/tab-services-active.png"
-      },
-      {
-        "pagePath": "pages/about/index",
-        "text": "关于",
-        "iconPath": "assets/tab-about.png",
-        "selectedIconPath": "assets/tab-about-active.png"
       },
       {
         "pagePath": "pages/contact/index",

@@ -25,6 +25,7 @@ Page({
 
   onLoad(options) {
     this.requestedIntent = options.intent ? decodeURIComponent(options.intent) : '业务咨询';
+    if (options.message) this.setData({ 'form.message': decodeURIComponent(options.message).slice(0, 2000) });
     this.loadContent();
   },
 
@@ -45,13 +46,13 @@ Page({
     const intents = ['业务咨询', '产品选型咨询', '技术服务咨询', '合作伙伴申请', '其他业务咨询'];
     (content.products || []).forEach((item) => intents.push(item.name));
     (content.services || []).forEach((item) => intents.push(item.name));
-    if (this.requestedIntent && intents.indexOf(this.requestedIntent) < 0) {
-      intents.unshift(this.requestedIntent);
+    const currentSelected = this.data.form.intent || this.data.intents[this.data.intentIndex];
+    const desired = this.requestedIntent || currentSelected || '业务咨询';
+    if (desired && intents.indexOf(desired) < 0) {
+      intents.unshift(desired);
     }
     const unique = intents.filter((item, index) => item && intents.indexOf(item) === index);
-    const knownIntent = this.data.intents[this.data.intentIndex];
-    const target = this.requestedIntent || knownIntent || '业务咨询';
-    const intentIndex = Math.max(0, unique.indexOf(target));
+    const intentIndex = Math.max(0, unique.indexOf(desired));
     this.setData({
       content,
       settings: content.settings || {},

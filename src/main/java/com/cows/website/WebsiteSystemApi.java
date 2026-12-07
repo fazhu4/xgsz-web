@@ -18,7 +18,7 @@ public class WebsiteSystemApi {
     private static final Map<String,String> TABLES;
     static {
         var tables=new LinkedHashMap<String,String>();
-        for(String name:List.of("Products","ProductCategories","site_content","site_page","site_catalog_meta"))tables.put(name,"内容");
+        for(String name:List.of("Products","ProductCategories","site_content","site_page","site_catalog_meta","site_market_price_history"))tables.put(name,"内容");
         for(String name:List.of("Brands","BrandAuthorizationCertificates","Carousels","ProductsCarousels","About","Businesses","BasicInformation"))tables.put(name,"展示资料");
         for(String name:List.of("site_inquiry","site_media","site_metadata","Admins","site_admin"))tables.put(name,"系统");
         for(String name:List.of("User","Orders","user_location"))tables.put(name,"兼容表");

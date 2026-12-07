@@ -1,4 +1,5 @@
 import {html} from './content-store.js';
+import {officialPosters} from './market-pricing.js';
 
 export function platformLinks(page){
   const links=[['淘宝入口',page.taobaoUrl],['抖音入口',page.douyinUrl]].flatMap(([label,value])=>{
@@ -50,6 +51,7 @@ export function offeringsPage({page,identifiers,platforms,subhero,icon,arrow,har
         <p class="offering-disclaimer">${page.disclaimer}</p>
       </div>
     </div>
+    <section class="offering-posters"><div class="container"><div class="offering-delivery-head"><h2>产品配置与应用场景图集</h2><p>点击海报可查看大图与完整配置说明。</p></div><div class="offering-poster-grid">${officialPosters.filter(p=>['poster-pro6000d-8x','poster-pro6000se-8x','poster-5090-8x','poster-k100-ai','poster-watercool-2x4x','poster-warranty-3y','poster-lab-coop','poster-gpu-scenes'].includes(p.id)).map(p=>`<a class="offering-poster-item" href="${html(p.full)}" target="_blank" rel="noopener"><img src="${html(p.thumb)}" alt="${html(p.label)}" loading="lazy"><span>${html(p.label)}</span></a>`).join('')}</div></div></section>
     <section class="offering-delivery"><div class="container"><div class="offering-delivery-head"><h2>${page.deliveryTitle}</h2><p>从需求沟通到持续支持，让方案选择与后续交付保持衔接。</p></div><div class="steps">${page.steps.map((step,index)=>`<div><span>${String(index+1).padStart(2,'0')}</span><h3>${step.title}</h3><p>${step.desc}</p></div>`).join('')}</div></div></section>
     ${brands}${cta}
   </main>`;

@@ -25,7 +25,7 @@ public class WebsiteMedia {
     }
     static String safeImage(String value) {
         if(value.isEmpty())return value;
-        if(value.matches("/(assets|media)/[a-zA-Z0-9._-]+"))return value;
+        if(!value.contains("..")&&(value.matches("/(assets|media)/[a-zA-Z0-9][a-zA-Z0-9._-]*")||value.matches("/assets/posters/[a-zA-Z0-9][a-zA-Z0-9._-]*")))return value;
         if(value.startsWith("https://"))return safeLink(value);
         throw bad("请上传图片或使用 HTTPS 图片地址");
     }

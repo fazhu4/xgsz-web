@@ -126,8 +126,9 @@ class WebsiteCmsTest {
         var data=json.readTree(mvc.perform(get("/api/admin/system").with(user("owner")))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
         assertTrue(data.path("database").has("product"));
-        assertEquals(20,data.path("tables").size());
+        assertEquals(21,data.path("tables").size());
         assertTrue(data.path("tables").toString().contains("site_page"));
+        assertTrue(data.path("tables").toString().contains("site_market_price_history"));
         assertTrue(data.path("checks").toString().contains("数据表结构"));
         assertTrue(data.path("pages").size()>0);
         assertFalse(data.toString().contains("password"));

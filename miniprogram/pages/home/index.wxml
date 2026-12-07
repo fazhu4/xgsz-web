@@ -27,8 +27,8 @@
         <text class="hero-title preline">{{home.heroTitle}}</text>
         <text class="hero-desc preline">{{home.heroDesc}}</text>
         <view class="hero-actions">
-          <button class="btn btn-primary" bindtap="openProducts">{{home.heroButton}} →</button>
-          <button class="btn btn-ghost" bindtap="openInquiry" data-intent="技术咨询">{{home.heroConsult}} →</button>
+          <button class="btn btn-primary" bindtap="openMarket">算力市场 →</button>
+          <button class="btn btn-ghost" bindtap="openProducts">{{home.heroButton}}</button>
         </view>
         <text class="hero-note">{{home.heroNote}}</text>
       </view>

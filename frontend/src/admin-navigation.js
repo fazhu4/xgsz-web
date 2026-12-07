@@ -2,7 +2,7 @@ import {html as esc} from './content-store.js';
 import './admin-navigation.css';
 
 const openGroups=new Set();
-const common=new Set(['overview','products','services','inquiries']);
+const common=new Set(['overview','products','market','services','inquiries']);
 const system=new Set(['settings','system','catalog-admins']);
 
 function groupFor(id){return common.has(id)?null:system.has(id)?'system':'display';}

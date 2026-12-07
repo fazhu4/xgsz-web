@@ -1,0 +1,49 @@
+<view wx:if="{{visible}}" class="trend-card">
+  <view class="trend-header" bindtap="toggleExpand">
+    <view class="trend-header-left">
+      <view class="trend-title-row">
+        <text class="trend-badge">行情</text>
+        <text class="trend-title">{{titleText}}</text>
+      </view>
+      <text class="trend-subtitle">{{subtitleText}}</text>
+    </view>
+    <view wx:if="{{collapsible}}" class="trend-toggle">{{expanded ? '收起 ⌃' : '展开曲线 ⌄'}}</view>
+  </view>
+
+  <view wx:if="{{expanded}}" class="trend-body">
+    <view wx:if="{{loading}}" class="trend-state">正在读取价格走势…</view>
+    <view wx:elif="{{error}}" class="trend-state trend-error">
+      <text>{{error}}</text>
+      <text class="trend-retry" bindtap="reload">重试</text>
+    </view>
+    <block wx:elif="{{seriesList.length}}">
+      <scroll-view wx:if="{{seriesList.length > 1}}" class="trend-tabs-scroll" scroll-x enhanced show-scrollbar="{{false}}">
+        <view class="trend-tabs">
+          <view
+            wx:for="{{seriesList}}"
+            wx:key="key"
+            class="trend-tab {{activeSeries === index ? 'is-active' : ''}}"
+            data-index="{{index}}"
+            bindtap="selectSeries"
+          >{{item.tabTitle}}</view>
+        </view>
+      </scroll-view>
+
+      <view wx:if="{{hasNumericPoints}}" class="trend-canvas-wrap">
+        <canvas
+          type="2d"
+          id="trendCanvas"
+          class="trend-canvas"
+          bindtouchstart="onCanvasTouch"
+          bindtouchmove="onCanvasTouch"
+        ></canvas>
+      </view>
+
+      <view class="trend-readout">
+        <text class="trend-readout-main">{{selectedPointText}}</text>
+        <text wx:if="{{singlePointHint}}" class="trend-readout-hint">{{singlePointHint}}</text>
+      </view>
+    </block>
+    <view wx:else class="trend-state">暂无匹配的走势数据</view>
+  </view>
+</view>
