@@ -23,10 +23,7 @@ export const officialPosters = [
   { id: 'poster-v100-16g-4x', label: 'V100 16G 四卡 SXM 主机', thumb: '/assets/posters/poster-v100-16g-4x-thumb.jpg', full: '/assets/posters/poster-v100-16g-4x-full.jpg' },
   { id: 'poster-v100-16g-8x', label: 'V100 16G 八卡 SXM 主机', thumb: '/assets/posters/poster-v100-16g-8x-thumb.jpg', full: '/assets/posters/poster-v100-16g-8x-full.jpg' },
   { id: 'poster-v100-32g-4x', label: 'V100 32G 四卡 SXM 主机', thumb: '/assets/posters/poster-v100-32g-4x-thumb.jpg', full: '/assets/posters/poster-v100-32g-4x-full.jpg' },
-  { id: 'poster-v100-32g-8x', label: 'V100 32G 八卡 SXM 主机', thumb: '/assets/posters/poster-v100-32g-8x-thumb.jpg', full: '/assets/posters/poster-v100-32g-8x-full.jpg' },
-  { id: 'poster-warranty-3y', label: '三年整机质保与定制方案', thumb: '/assets/posters/poster-warranty-3y-thumb.jpg', full: '/assets/posters/poster-warranty-3y-full.jpg' },
-  { id: 'poster-lab-coop', label: '高校与实验室 GPU 合作方案', thumb: '/assets/posters/poster-lab-coop-thumb.jpg', full: '/assets/posters/poster-lab-coop-full.jpg' },
-  { id: 'poster-gpu-scenes', label: 'GPU 服务器应用场景', thumb: '/assets/posters/poster-gpu-scenes-thumb.jpg', full: '/assets/posters/poster-gpu-scenes-full.jpg' }
+  { id: 'poster-v100-32g-8x', label: 'V100 32G 八卡 SXM 主机', thumb: '/assets/posters/poster-v100-32g-8x-thumb.jpg', full: '/assets/posters/poster-v100-32g-8x-full.jpg' }
 ];
 
 export function quoteGpu(gpu,{cards=1,billing='monthly',hours=1,trafficGB=100,trafficRate=0.8}={}) {

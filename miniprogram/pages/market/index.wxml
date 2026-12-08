@@ -1,10 +1,5 @@
 <view class="gpu-page market-page">
   <view class="market-header">
-    <view class="market-notice">
-      <text class="notice-tag">报价说明</text>
-      <text class="notice-text">算力租赁 8 卡整机固定报价，1–7 卡按单卡月价累加；整机、显卡与内存条为现货/定制参考价，暂无报价支持直接询价。</text>
-    </view>
-
     <scroll-view scroll-x class="market-cat-scroll" enable-flex>
       <view class="market-cat-row">
         <view
@@ -33,7 +28,7 @@
     </view>
 
     <view class="market-hot-row">
-      <text class="hot-label">价格走势：</text>
+      <text class="hot-label">走势：</text>
       <view
         wx:for="{{hotKeywords}}"
         wx:key="*this"
@@ -113,8 +108,8 @@
 
       <view class="market-summary-strip">
         <text class="summary-left">{{activeCategoryName}} · 共 {{rows.length}} 项</text>
-        <text wx:if="{{category === 'rental'}}" class="summary-right">当前：{{cards}} 卡 · {{billingLabel}}</text>
-        <text wx:else class="summary-right">{{activeCategoryDesc}}</text>
+        <text wx:if="{{category === 'rental'}}" class="summary-right">{{cards}} 卡 · {{billingLabel}}</text>
+        <text wx:else class="summary-right">现货/定制挂牌参考</text>
       </view>
     </view>
   </view>
@@ -154,52 +149,117 @@
       <button class="gpu-btn gpu-btn-ghost retry-btn" bindtap="clearFilters">重置条件</button>
     </view>
 
-    <block wx:else>
+    <view wx:elif="{{splitByMedia}}">
+      <view class="mall-grid">
+        <view
+          wx:for="{{posterRows}}"
+          wx:key="id"
+          class="mall-card"
+          data-id="{{item.id}}"
+          bindtap="openGpu"
+        >
+          <view class="mall-media has-poster">
+            <image class="mall-poster-img" src="{{item.imageUrl}}" mode="aspectFit" lazy-load="{{true}}" />
+          </view>
+
+          <view class="mall-body">
+            <view class="mall-price-bar">
+              <view class="mall-price-row {{item.isUnquoted ? 'is-unquoted' : ''}}">
+                <text wx:if="{{item.pricePrefix}}" class="mall-prefix">{{item.pricePrefix}}</text>
+                <text class="mall-val">{{item.priceValue}}</text>
+                <text class="mall-unit">{{item.priceSuffix}}</text>
+              </view>
+              <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
+            </view>
+
+            <view class="mall-title">{{item.name}}</view>
+
+            <view class="mall-tags">
+              <text wx:if="{{item.stockText}}" class="mall-tag tag-stock">{{item.stockText}}</text>
+              <text wx:if="{{item.brand}}" class="mall-tag">{{item.brand}}</text>
+              <text wx:if="{{item.memory}}" class="mall-tag">{{item.memory}}G</text>
+            </view>
+
+            <view class="mall-foot">
+              <text class="mall-foot-note">{{item.footerNote}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="mall-section-divider">
+        <text>更多型号 · {{plainRows.length}} 款</text>
+      </view>
+
+      <view class="mall-grid">
+        <view
+          wx:for="{{plainRows}}"
+          wx:key="id"
+          class="mall-card is-no-media"
+          data-id="{{item.id}}"
+          bindtap="openGpu"
+        >
+          <view class="mall-body">
+            <view class="mall-price-bar">
+              <view class="mall-price-row {{item.isUnquoted ? 'is-unquoted' : ''}}">
+                <text wx:if="{{item.pricePrefix}}" class="mall-prefix">{{item.pricePrefix}}</text>
+                <text class="mall-val">{{item.priceValue}}</text>
+                <text class="mall-unit">{{item.priceSuffix}}</text>
+              </view>
+              <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
+            </view>
+
+            <view class="mall-title">{{item.name}}</view>
+
+            <view class="mall-tags">
+              <text wx:if="{{item.stockText}}" class="mall-tag tag-stock">{{item.stockText}}</text>
+              <text wx:if="{{item.brand}}" class="mall-tag">{{item.brand}}</text>
+              <text wx:if="{{item.memory}}" class="mall-tag">{{item.memory}}G</text>
+            </view>
+
+            <view class="mall-foot">
+              <text class="mall-foot-note">{{item.footerNote}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:else class="mall-grid {{isMixedSort ? 'is-mixed' : ''}}">
       <view
         wx:for="{{rows}}"
         wx:key="id"
-        class="gpu-panel market-card"
+        class="mall-card {{item.imageUrl ? '' : 'is-no-media'}}"
         data-id="{{item.id}}"
         bindtap="openGpu"
       >
-        <view class="card-top-meta">
-          <text class="card-brand">{{item.brand}}{{item.priceDate ? ' · ' + item.priceDate + ' 更新' : ''}}</text>
-          <text class="gpu-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
+        <view wx:if="{{item.imageUrl}}" class="mall-media has-poster">
+          <image class="mall-poster-img" src="{{item.imageUrl}}" mode="aspectFit" lazy-load="{{true}}" />
         </view>
 
-        <view class="card-title">{{item.name}}</view>
-
-        <view class="card-tags">
-          <text wx:if="{{item.stockText}}" class="gpu-pill pill-stock">{{item.stockText}}</text>
-          <text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="tag" class="gpu-pill">{{tag}}</text>
-        </view>
-
-        <view class="card-main">
-          <view class="gpu-grid-tile card-tile {{item.imageUrl ? 'has-poster' : ''}}">
-            <image wx:if="{{item.imageUrl}}" class="card-poster-img" src="{{item.imageUrl}}" mode="aspectFill" lazy-load="{{true}}" />
-            <block wx:else>
-              <text class="tile-model">{{item.tileText}}</text>
-              <text class="tile-sub">{{item.tileSub}}</text>
-            </block>
-          </view>
-
-          <view class="card-info">
-            <text class="card-price-label">{{item.priceLabel}}</text>
-            <view class="gpu-amount card-amount {{item.isUnquoted ? 'is-unquoted' : ''}}">
-              <text wx:if="{{item.pricePrefix}}" class="prefix">{{item.pricePrefix}}</text>
-              <text class="value">{{item.priceValue}}</text>
-              <text class="suffix">{{item.priceSuffix}}</text>
+        <view class="mall-body">
+          <view class="mall-price-bar">
+            <view class="mall-price-row {{item.isUnquoted ? 'is-unquoted' : ''}}">
+              <text wx:if="{{item.pricePrefix}}" class="mall-prefix">{{item.pricePrefix}}</text>
+              <text class="mall-val">{{item.priceValue}}</text>
+              <text class="mall-unit">{{item.priceSuffix}}</text>
             </view>
-            <text wx:if="{{item.exactPriceLine}}" class="card-spec">{{item.exactPriceLine}}</text>
-            <text class="card-use">{{item.useLine}}</text>
+            <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
           </view>
-        </view>
 
-        <view class="card-footer">
-          <text class="card-footer-note">{{item.footerNote}}</text>
-          <text class="card-footer-cta">查看详情 ›</text>
+          <view class="mall-title">{{item.name}}</view>
+
+          <view class="mall-tags">
+            <text wx:if="{{item.stockText}}" class="mall-tag tag-stock">{{item.stockText}}</text>
+            <text wx:if="{{item.brand}}" class="mall-tag">{{item.brand}}</text>
+            <text wx:if="{{item.memory}}" class="mall-tag">{{item.memory}}G</text>
+          </view>
+
+          <view class="mall-foot">
+            <text class="mall-foot-note">{{item.footerNote}}</text>
+          </view>
         </view>
       </view>
-    </block>
+    </view>
   </view>
 </view>

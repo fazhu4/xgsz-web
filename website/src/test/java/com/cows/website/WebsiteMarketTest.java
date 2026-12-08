@@ -67,6 +67,33 @@ class WebsiteMarketTest {
         assertFalse(items.get(0).has("version"));
         assertTrue(java.util.stream.StreamSupport.stream(items.spliterator(), false)
             .anyMatch(x -> x.path("id").asText().equals("server-a800") && x.path("priceMode").asText().equals("unquoted")));
+        assertFalse(items.toString().contains("poster-warranty-3y"));
+    }
+
+    @Test
+    void seedV3StripsLegacyWarrantyPostersFromExistingRows() throws Exception {
+        var before = db.queryForObject("SELECT payload FROM site_content WHERE id='server-h200-pcie' AND kind='market-catalog'", String.class);
+        try {
+            var dirty = (ObjectNode) json.readTree(before);
+            dirty.put("imageUrl", "/assets/posters/poster-warranty-3y-thumb.jpg");
+            dirty.putArray("posters").addObject()
+                .put("thumb", "/assets/posters/poster-warranty-3y-thumb.jpg")
+                .put("full", "/assets/posters/poster-warranty-3y-full.jpg")
+                .put("label", "三年整机质保与定制方案");
+            db.update("UPDATE site_content SET payload=? WHERE id='server-h200-pcie' AND kind='market-catalog'", dirty.toString());
+            db.update("DELETE FROM site_metadata WHERE name='gpu-market-v3'");
+
+            seed.run(null);
+
+            var cleaned = json.readTree(db.queryForObject("SELECT payload FROM site_content WHERE id='server-h200-pcie' AND kind='market-catalog'", String.class));
+            assertEquals("", cleaned.path("imageUrl").asText());
+            assertEquals(0, cleaned.path("posters").size());
+        } finally {
+            db.update("UPDATE site_content SET payload=? WHERE id='server-h200-pcie' AND kind='market-catalog'", before);
+            if (db.queryForObject("SELECT COUNT(*) FROM site_metadata WHERE name='gpu-market-v3'", Integer.class) == 0) {
+                db.update("INSERT INTO site_metadata(name,content_value) VALUES('gpu-market-v3','complete')");
+            }
+        }
     }
 
     @Test

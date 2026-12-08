@@ -127,6 +127,7 @@ function formatMarketRow(item, opts) {
     isRental: false,
     name: item.name,
     brand: item.brand || '',
+    memory: item.memory || 0,
     priceDate: item.priceDate || '',
     imageUrl: item.imageUrl || '',
     badgeText: unquoted ? '暂无报价' : '在售',
@@ -155,6 +156,10 @@ Page({
     activeCategoryName: '算力租赁',
     activeCategoryDesc: '',
     rows: [],
+    posterRows: [],
+    plainRows: [],
+    splitByMedia: false,
+    isMixedSort: false,
     otherCatHits: [],
     emptyState: 'none',
     keyword: '',
@@ -254,6 +259,10 @@ Page({
     }
 
     const rows = filtered.map(item => formatMarketRow(item, calcOpts));
+    const posterRows = sort === 'default' ? rows.filter(r => r.imageUrl) : [];
+    const plainRows = sort === 'default' ? rows.filter(r => !r.imageUrl) : [];
+    const splitByMedia = sort === 'default' && posterRows.length > 0 && plainRows.length > 0;
+    const isMixedSort = !splitByMedia && rows.some(r => r.imageUrl) && rows.some(r => !r.imageUrl);
     const modeObj = modes.find(m => m.id === this.data.billing) || modes[0];
     const activeCatObj = catStats.find(c => c.key === activeKey) || { name: '算力市场', description: '' };
     const activeFilterCount = (brandIndex > 0 ? 1 : 0) + (isRental && memoryIndex > 0 ? 1 : 0);
@@ -278,6 +287,10 @@ Page({
       sorts: sortOptions,
       sortIndex,
       rows,
+      posterRows,
+      plainRows,
+      splitByMedia,
+      isMixedSort,
       otherCatHits,
       emptyState,
       catalogCount: catItems.length,

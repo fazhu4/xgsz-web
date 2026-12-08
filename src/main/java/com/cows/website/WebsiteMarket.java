@@ -793,6 +793,7 @@ public class WebsiteMarket {
     public void seed() {
         seedV1();
         seedV2();
+        seedV3();
     }
 
     private void seedV1() {
@@ -870,6 +871,42 @@ public class WebsiteMarket {
         } catch (java.io.IOException e) {
             throw new IllegalStateException("算力多品类目录初始数据无法读取", e);
         }
+    }
+
+    private static boolean isGenericPosterUrl(Object value) {
+        String s = Objects.toString(value, "");
+        return s.contains("poster-warranty-3y") || s.contains("poster-lab-coop") || s.contains("poster-gpu-scenes");
+    }
+
+    private void seedV3() {
+        var metaRows = db.queryForList("SELECT content_value FROM site_metadata WHERE name='gpu-market-v3' FOR UPDATE", String.class);
+        if (!metaRows.isEmpty()) return;
+        var rows = db.queryForList("SELECT id,kind,payload FROM site_content WHERE kind IN ('market','market-catalog') FOR UPDATE");
+        for (var row : rows) {
+            String id = Objects.toString(row.get("id"), "");
+            String kind = Objects.toString(row.get("kind"), "");
+            var payload = parse(Objects.toString(row.get("payload"), "{}"));
+            boolean changed = false;
+            if (isGenericPosterUrl(payload.get("imageUrl"))) {
+                payload.put("imageUrl", "");
+                changed = true;
+            }
+            if (payload.get("posters") instanceof List<?> list) {
+                var filtered = new ArrayList<Object>();
+                for (Object entry : list) {
+                    if (entry instanceof Map<?, ?> map && (isGenericPosterUrl(map.get("thumb")) || isGenericPosterUrl(map.get("full")))) {
+                        changed = true;
+                        continue;
+                    }
+                    filtered.add(entry);
+                }
+                if (changed) payload.put("posters", filtered);
+            }
+            if (changed) {
+                db.update("UPDATE site_content SET payload=? WHERE id=? AND kind=?", encode(payload), id, kind);
+            }
+        }
+        db.update("INSERT INTO site_metadata(name,content_value) VALUES('gpu-market-v3','complete')");
     }
 
     private void seedHistoryIfAbsent(String itemId, String category, String metric, String basis, String date,

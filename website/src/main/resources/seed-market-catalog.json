@@ -5,8 +5,7 @@
       "rentalNote": "八卡整机报价，1–7 卡按单卡向上取整累计；实际可用性与成交价以咨询确认为准。",
       "imageUrl": "/assets/posters/poster-watercool-2x4x-thumb.jpg",
       "posters": [
-        { "thumb": "/assets/posters/poster-watercool-2x4x-thumb.jpg", "full": "/assets/posters/poster-watercool-2x4x-full.jpg", "label": "双卡/四卡水冷整机定制" },
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年质保与技术支持" }
+        { "thumb": "/assets/posters/poster-watercool-2x4x-thumb.jpg", "full": "/assets/posters/poster-watercool-2x4x-full.jpg", "label": "双卡/四卡水冷整机定制" }
       ]
     },
     "gpu-4090": {
@@ -89,10 +88,8 @@
       "priceUnit": "元/台",
       "stockQty": 1,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 100,
       "published": true,
       "priceDate": "2026-12-07"
@@ -118,10 +115,8 @@
       "priceUnit": "元/台",
       "stockQty": 1,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 101,
       "published": true,
       "priceDate": "2026-12-07"
@@ -147,10 +142,8 @@
       "priceUnit": "元/台",
       "stockQty": 8,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 102,
       "published": true,
       "priceDate": "2026-12-07"
@@ -176,10 +169,8 @@
       "priceUnit": "元/台",
       "stockQty": 2,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 103,
       "published": true,
       "priceDate": "2026-12-07"
@@ -265,10 +256,8 @@
       "priceUnit": "元/台",
       "stockQty": 1,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 106,
       "published": true,
       "priceDate": "2026-12-07"
@@ -296,8 +285,7 @@
       "stockUnit": "台",
       "imageUrl": "/assets/posters/poster-k100-ai-thumb.jpg",
       "posters": [
-        { "thumb": "/assets/posters/poster-k100-ai-thumb.jpg", "full": "/assets/posters/poster-k100-ai-full.jpg", "label": "海光 K100 AI 主机配置示例" },
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
+        { "thumb": "/assets/posters/poster-k100-ai-thumb.jpg", "full": "/assets/posters/poster-k100-ai-full.jpg", "label": "海光 K100 AI 主机配置示例" }
       ],
       "sortOrder": 107,
       "published": true,
@@ -444,10 +432,8 @@
       "priceUnit": "元/台",
       "stockQty": 2,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 112,
       "published": true,
       "priceDate": "2026-12-07"
@@ -473,10 +459,8 @@
       "priceUnit": "元/台",
       "stockQty": 2,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 113,
       "published": true,
       "priceDate": "2026-12-07"
@@ -502,10 +486,8 @@
       "priceUnit": "元/台",
       "stockQty": 2,
       "stockUnit": "台",
-      "imageUrl": "/assets/posters/poster-warranty-3y-thumb.jpg",
-      "posters": [
-        { "thumb": "/assets/posters/poster-warranty-3y-thumb.jpg", "full": "/assets/posters/poster-warranty-3y-full.jpg", "label": "三年整机质保与定制方案" }
-      ],
+      "imageUrl": "",
+      "posters": [],
       "sortOrder": 114,
       "published": true,
       "priceDate": "2026-12-07"

@@ -108,22 +108,24 @@ export function marketPage({ catalog = [], catalogData = null, settings = {} } =
   state.trafficRate = Number(settings.trafficRate ?? 0.8);
   if (!categories.some(c => c.key === state.category)) state.category = categories[0]?.key || 'rental';
   const currentCatItems = categoryItems();
-  if (!currentCatItems.some(x => x.id === state.selected)) state.selected = currentCatItems[0]?.id ?? null;
+  if (!currentCatItems.some(x => x.id === state.selected)) {
+    state.selected = (currentCatItems.find(x => x.imageUrl) || currentCatItems[0])?.id ?? null;
+  }
   if (!currentCatItems.some(x => x.brand === state.brand)) state.brand = '全部';
   const memoryOptions = [...new Set(categoryItems('rental').map(gpu => gpu.memory).filter(Boolean))].sort((a, b) => a - b).map(memory => `${memory} GB`);
   if (!memoryOptions.includes(state.memory)) state.memory = '全部';
 
   return `<main id="main" class="market-page">
     ${import.meta.env.MODE === 'demo' ? '<div class="market-demo-label">本地预览 · 可切换品类、查看价格曲线与试算配置，咨询信息不会保存。</div>' : ''}
-    <section class="market-hero"><div class="container market-hero-inner"><div><a href="#/" class="market-crumb">首页</a><span class="market-crumb"> / 算力市场</span><h1>租赁与硬件采购，配置价格一目了然</h1><p>支持 GPU 算力租赁（1–8 卡灵活组合）、整机出售、显卡、内存条及后续 Token / 配件选型。</p><div class="market-hero-tags"><span>多品类统一目录</span><span>可定制双卡/四卡水冷</span><span>支持型号价格曲线</span></div></div><div class="market-hero-art" aria-hidden="true"><div class="market-board">${chip}<span>GPU</span><div class="market-board-pins"></div></div><div class="market-mini-board">${chip}</div></div></div></section>
     <section class="container market-content" aria-label="算力市场目录">
-      <div class="market-notice"><span class="market-notice-label">报价说明</span><p>算力租赁 8 卡使用整机固定价，1–7 卡按单卡月价累加；整机、显卡与内存条为现货/定制挂牌参考，暂无报价型号可直接发起询价。</p><button type="button" data-market-rules>查看计费与报价规则</button></div>
-      <nav class="market-category-tabs" role="tablist" aria-label="商品分类">${categories.map(cat => `<button type="button" role="tab" data-market-category="${html(cat.key)}" aria-selected="${state.category === cat.key}"><span>${html(cat.name)}</span><small data-cat-count="${html(cat.key)}">${categoryItems(cat.key).length}</small></button>`).join('')}</nav>
+      <div class="market-top-head">
+        <nav class="market-category-tabs" role="tablist" aria-label="商品分类">${categories.map(cat => `<button type="button" role="tab" data-market-category="${html(cat.key)}" aria-selected="${state.category === cat.key}"><span>${html(cat.name)}</span><small data-cat-count="${html(cat.key)}">${categoryItems(cat.key).length}</small></button>`).join('')}</nav>
+        <button type="button" class="market-rules-link" data-market-rules>计费与报价规则</button>
+      </div>
       <div class="market-filters">
         <div class="market-search">
-          <label for="market-search">查找型号</label>
-          <div>${searchIcon}<input id="market-search" type="search" placeholder="搜型号或品牌，例如 5090、H20、PRO 6000、DDR5" value="${html(state.keyword)}" autocomplete="off"></div>
-          <div class="market-hot-tags" aria-label="热门搜索"><span>快捷查看走势：</span>${['5090', 'H20', 'PRO 6000', 'V100', 'DDR5'].map(tag => `<button type="button" data-market-hot="${tag}">${tag}</button>`).join('')}</div>
+          <div class="market-search-box">${searchIcon}<input id="market-search" type="search" aria-label="查找型号" placeholder="搜型号或品牌，例如 5090、H20、PRO 6000、DDR5" value="${html(state.keyword)}" autocomplete="off"></div>
+          <div class="market-hot-tags" aria-label="热门搜索"><span>价格走势：</span>${['5090', 'H20', 'PRO 6000', 'V100', 'DDR5'].map(tag => `<button type="button" data-market-hot="${tag}">${tag}</button>`).join('')}</div>
         </div>
         <div id="market-dynamic-filters">${renderDynamicFilters()}</div>
       </div>
@@ -132,7 +134,7 @@ export function marketPage({ catalog = [], catalogData = null, settings = {} } =
         <div class="market-results">
           <div class="market-toolbar"><h2><span id="market-category-title">${html(currentCategoryObj().name)}</span> <span id="market-result-count" role="status" aria-live="polite" aria-atomic="true"></span></h2><label>排序<select id="market-sort"><option value="default">默认推荐</option><option value="asc">价格从低到高</option><option value="desc">价格从高到低</option><option value="memory">显存从大到小</option></select></label></div>
           <div id="market-grid" class="market-grid"></div>
-          <p class="market-footnote">整机均可定制双卡 / 四卡（水冷 / 液冷）；标示「暂无报价」的商品保留条目并支持直接询价确认最新货期与价格。</p>
+          <p class="market-footnote">算力租赁 8 卡使用整机固定价，1–7 卡按单卡月价累加；整机均可定制双卡 / 四卡（水冷 / 液冷），标示「暂无报价」的商品支持直接询价。</p>
         </div>
         <aside class="market-config" aria-label="配置与询价"><div class="market-config-head"><h2 id="market-config-title">我的配置清单</h2><span>询价预估</span></div><div id="market-selected"></div>
           <div id="market-config-controls"></div>
@@ -177,97 +179,90 @@ function rentalCard(gpu, isSelected) {
   const isHourly = state.billing === 'hourly';
   const mode = billingModes[state.billing];
   const displayPrice = money(isTraffic ? quote.unitPrice : isHourly ? Math.round(quote.unitPrice * state.cards * 100) / 100 : quote.total);
-  const footerNote = isTraffic
-    ? '按实际出网 GB 计费，不含 GPU 租用费'
+  const priceMeta = isTraffic
+    ? '公网出网单价'
     : quote.wholeMachine
-      ? `八卡整机固定报价 · 折算单卡 ¥${money(quote.monthly)}/月`
-      : `单卡 ¥${money(quote.unitPrice)} / ${mode.unit}`;
-  const thumb = gpu.imageUrl ? `<img class="market-card-poster" src="${html(gpu.imageUrl)}" alt="${html(gpu.name)} 参考图" loading="lazy">` : `<strong>${html(gpu.name)}</strong><span>${gpu.memory}G · ${state.cards} 卡</span>`;
+      ? `8卡整机 · 折算 ¥${money(quote.monthly)}/卡·月`
+      : `${state.cards}卡${mode.label} · 合计 ${gpu.memory * state.cards}GB 显存`;
+  const hasPoster = Boolean(gpu.imageUrl);
+  const mediaHtml = hasPoster
+    ? `<button type="button" class="market-card-media has-poster" data-market-details="${html(gpu.id)}" aria-label="查看 ${html(gpu.name)} 详情"><img class="market-card-poster" src="${html(gpu.imageUrl)}" alt="${html(gpu.name)} 参考图" loading="lazy"></button>`
+    : '';
 
-  return `<article class="market-card ${isSelected ? 'is-selected' : ''}" data-gpu="${html(gpu.id)}" aria-label="${html(gpu.name)} ${gpu.memory} GB">
-    <div class="market-card-head">
-      <div class="market-card-top">
-        <span class="market-source">${html(gpu.brand)}${gpu.priceDate ? ` · ${html(gpu.priceDate)} 更新` : ' · 算力租赁'}</span>
-        <span class="market-status-badge">${isSelected ? '当前已选' : '可租'}</span>
+  return `<article class="market-card ${isSelected ? 'is-selected' : ''} ${hasPoster ? '' : 'is-no-media'}" data-gpu="${html(gpu.id)}" aria-label="${html(gpu.name)} ${gpu.memory} GB">
+    ${mediaHtml}
+    <div class="market-card-info">
+      <div class="market-card-price">
+        <div class="market-price-top">
+          <div class="market-price-row"><span>¥</span><strong>${displayPrice}</strong><span>/ ${mode.unit}</span>${['hourly', 'traffic'].includes(state.billing) ? '<em class="market-ref-tag">参考</em>' : ''}</div>
+          <span class="market-status-badge">${isSelected ? '已选' : '可租'}</span>
+        </div>
+        <p class="market-price-sub">${priceMeta}</p>
       </div>
       <h3>${html(gpu.name)} <span>${gpu.memory}G</span></h3>
       <div class="market-card-tags">
-        <span>算力租赁</span>
+        <span>${html(gpu.brand)}</span>
+        <span>${state.cards} 卡可选</span>
         ${gpu.series ? `<span>${html(gpu.series)}</span>` : ''}
-        <span>${gpu.memory} GB / 卡</span>
-        <span>1–8 卡可选</span>
       </div>
+      <p class="market-use-line">${html(gpu.use || '支持 1–8 卡灵活配置')}</p>
     </div>
-    <div class="market-card-body">
-      <div class="market-card-tile ${gpu.imageUrl ? 'has-poster' : ''}" aria-hidden="true">${thumb}</div>
-      <div class="market-card-price">
-        <span class="market-price-label">${isTraffic ? '公网出网单价' : `${state.cards} 卡${mode.label}报价`}${['hourly', 'traffic'].includes(state.billing) ? '<small>参考价</small>' : ''}</span>
-        <div class="market-price-row"><span>¥</span><strong>${displayPrice}</strong><span>/ ${mode.unit}</span></div>
-        <p class="market-spec-line">${html(gpu.brand)} · ${state.cards} 卡合计 ${gpu.memory * state.cards} GB 显存</p>
-        <p class="market-use-line">${html(gpu.use || '支持 1–8 卡灵活配置')}</p>
-      </div>
-    </div>
-    <div class="market-card-footer">
-      <span class="market-footer-note">${footerNote}</span>
-      <div class="market-card-actions">
-        <button type="button" data-market-details="${html(gpu.id)}" aria-label="规格详情：${html(gpu.name)} ${gpu.memory} GB">规格详情</button>
-        <button type="button" data-market-select="${html(gpu.id)}" aria-pressed="${isSelected}">${isSelected ? '已选配置' : '选择配置'}</button>
-      </div>
+    <div class="market-card-actions">
+      <button type="button" data-market-details="${html(gpu.id)}" aria-label="规格详情：${html(gpu.name)} ${gpu.memory} GB">规格详情</button>
+      <button type="button" data-market-select="${html(gpu.id)}" aria-pressed="${isSelected}">${isSelected ? '已选配置' : '选择配置'}</button>
     </div>
   </article>`;
 }
 
 function saleCard(item, isSelected) {
-  const unquoted = item.priceMode === 'unquoted' || (item.priceMode === 'fixed' && item.price == null);
-  const badgeText = isSelected ? '当前已选' : unquoted ? '暂无报价' : '在售';
+  const isFixed = item.priceMode === 'fixed' && item.price != null;
+  const isRange = item.priceMode === 'range' && item.minPrice != null && item.maxPrice != null;
+  const unquoted = !isFixed && !isRange;
+  const badgeText = isSelected ? '已选' : unquoted ? '暂无报价' : '在售';
   const badgeCls = isSelected ? '' : unquoted ? 'is-unquoted' : 'is-sale';
-  const stockBadge = item.stockQty != null ? `<span class="is-stock">库存 ${item.stockQty} ${html(item.stockUnit || '台')}</span>` : '';
+  const stockCorner = item.stockQty != null ? `<span class="market-corner-tag is-stock">库存 ${item.stockQty} ${html(item.stockUnit || '台')}</span>` : '';
   const unitText = String(item.priceUnit || '元').replace(/^元\//, '');
   let priceHtml = `<div class="market-price-row is-unquoted"><strong>暂无报价</strong><span>支持询价</span></div>`;
-  let exactSub = '';
-  if (item.priceMode === 'fixed' && item.price != null) {
+  let exactSub = '配置与交期请咨询确认';
+  if (isFixed) {
     priceHtml = `<div class="market-price-row"><span>¥</span><strong>${formatDisplayYuan(item.price)}</strong><span>/ ${html(unitText)}</span></div>`;
-    if (Number(item.price) >= 10000) exactSub = `挂牌参考 ¥${money(item.price)} / ${html(unitText)}`;
-  } else if (item.priceMode === 'range' && item.minPrice != null && item.maxPrice != null) {
+    exactSub = Number(item.price) >= 10000
+      ? `挂牌 ¥${money(item.price)} / ${html(unitText)}`
+      : `${item.priceDate ? `${html(item.priceDate)} 挂牌参考` : '现货/定制参考价'}`;
+  } else if (isRange) {
     priceHtml = `<div class="market-price-row"><span>¥</span><strong>${formatDisplayYuan(item.minPrice)}–${formatDisplayYuan(item.maxPrice)}</strong><span>/ ${html(unitText)}</span></div>`;
+    exactSub = '区间参考价，支持按配置核价';
   }
 
   const tags = [
-    item.category === 'server' ? '整机出售' : item.category === 'gpu' ? '显卡' : item.category === 'memory' ? '内存条' : '硬件',
-    item.series || '',
+    item.brand || '',
     item.memory ? `${item.memory}G` : '',
-    item.specs?.warranty || '',
-    item.category === 'server' ? '支持水冷定制' : ''
-  ].filter(Boolean).slice(0, 4);
+    item.specs?.warranty || (item.category === 'server' ? '支持水冷定制' : item.series || '')
+  ].filter(Boolean).slice(0, 3);
 
-  const visual = item.imageUrl
-    ? `<img class="market-card-poster" src="${html(item.imageUrl)}" alt="${html(item.name)} 产品图" loading="lazy">`
-    : `<strong>${html(item.model || item.name)}</strong><span>${item.memory ? `${item.memory}G` : html(item.series || '硬件')}</span>`;
+  const hasPoster = Boolean(item.imageUrl);
+  const mediaHtml = hasPoster
+    ? `<button type="button" class="market-card-media has-poster" data-market-details="${html(item.id)}" aria-label="查看 ${html(item.name)} 详情"><img class="market-card-poster" src="${html(item.imageUrl)}" alt="${html(item.name)} 产品图" loading="lazy"></button>`
+    : '';
 
-  return `<article class="market-card ${isSelected ? 'is-selected' : ''}" data-gpu="${html(item.id)}" aria-label="${html(item.name)}">
-    <div class="market-card-head">
-      <div class="market-card-top">
-        <span class="market-source">${html(item.brand)}${item.priceDate ? ` · ${html(item.priceDate)} 更新` : ''}</span>
-        <span class="market-status-badge ${badgeCls}">${badgeText}</span>
+  const stockTag = item.stockQty != null ? `<span class="is-stock">库存 ${item.stockQty} ${html(item.stockUnit || '台')}</span>` : '';
+  return `<article class="market-card ${isSelected ? 'is-selected' : ''} ${hasPoster ? '' : 'is-no-media'}" data-gpu="${html(item.id)}" aria-label="${html(item.name)}">
+    ${mediaHtml}
+    <div class="market-card-info">
+      <div class="market-card-price">
+        <div class="market-price-top">
+          ${priceHtml}
+          <span class="market-status-badge ${badgeCls}">${badgeText}</span>
+        </div>
+        <p class="market-price-sub">${exactSub}</p>
       </div>
       <h3>${html(item.name)}</h3>
-      <div class="market-card-tags">${stockBadge}${tags.map(t => `<span>${html(t)}</span>`).join('')}</div>
+      <div class="market-card-tags">${stockTag}${tags.map(t => `<span>${html(t)}</span>`).join('')}</div>
+      <p class="market-use-line">${html(item.use || (item.category === 'server' ? '均可定制双卡/四卡（水冷/液冷）' : '支持批量采购询价'))}</p>
     </div>
-    <div class="market-card-body">
-      <div class="market-card-tile ${item.imageUrl ? 'has-poster' : ''}" aria-hidden="true">${visual}</div>
-      <div class="market-card-price">
-        <span class="market-price-label">${unquoted ? '当前状态' : '挂牌参考价'}</span>
-        ${priceHtml}
-        ${exactSub ? `<p class="market-spec-line">${exactSub}</p>` : ''}
-        <p class="market-use-line">${html(item.use || '配置与交付周期请咨询确认')}</p>
-      </div>
-    </div>
-    <div class="market-card-footer">
-      <span class="market-footer-note">${html(item.category === 'server' ? '均可定制双卡/四卡（水冷/液冷）' : (item.specs?.brands || item.specs?.formFactor || '支持批量采购询价'))}</span>
-      <div class="market-card-actions">
-        <button type="button" data-market-details="${html(item.id)}">规格详情</button>
-        <button type="button" data-market-select="${html(item.id)}" aria-pressed="${isSelected}">${isSelected ? '已选商品' : '选择询价'}</button>
-      </div>
+    <div class="market-card-actions">
+      <button type="button" data-market-details="${html(item.id)}">规格详情</button>
+      <button type="button" data-market-select="${html(item.id)}" aria-pressed="${isSelected}">${isSelected ? '已选商品' : '选择询价'}</button>
     </div>
   </article>`;
 }
@@ -339,7 +334,21 @@ function updateResults(root) {
     root.querySelector('#market-grid').innerHTML = `<div class="market-empty"><h3>${html(emptyTitle)}</h3><p>${emptyDesc}</p>${actionBtn}</div>`;
     return;
   }
-  root.querySelector('#market-grid').innerHTML = list.map(card).join('');
+  const grid = root.querySelector('#market-grid');
+  if (state.sort === 'default') {
+    const withImg = list.filter(item => item.imageUrl);
+    const noImg = list.filter(item => !item.imageUrl);
+    grid.classList.remove('is-mixed-sort');
+    if (withImg.length && noImg.length) {
+      grid.innerHTML = `${withImg.map(card).join('')}<div class="market-grid-divider"><span>更多型号 · ${noImg.length} 款</span></div>${noImg.map(card).join('')}`;
+      return;
+    }
+    grid.innerHTML = list.map(card).join('');
+    return;
+  }
+  const isMixed = list.some(item => item.imageUrl) && list.some(item => !item.imageUrl);
+  grid.classList.toggle('is-mixed-sort', isMixed);
+  grid.innerHTML = list.map(card).join('');
 }
 
 function updateSummary(root, usageChanged = false) {
@@ -613,7 +622,7 @@ async function openDetailDialog(item, { showDialog, showInquiry }) {
 
   const galleryHtml = posters.length
     ? `<div class="market-detail-posters">${posters.map(p => `<a href="${html(p.full || p.thumb)}" target="_blank" rel="noopener" class="market-poster-card"><img src="${html(p.thumb)}" alt="${html(p.label || item.name)}" loading="lazy"><span>${html(p.label || '查看配置海报大图')} ↗</span></a>`).join('')}</div>`
-    : `<div class="market-detail-visual"><small>${html(item.brand)}</small><strong>${html(item.name)}</strong><span>${item.memory ? `单卡 ${item.memory} GB` : html(item.series || '')}</span><em>${html(item.use || '')}</em></div>`;
+    : '';
 
   let priceBar = '';
   let specRows = [];
@@ -750,7 +759,8 @@ export function mountMarket({ showDialog, showInquiry }) {
       state.memory = '全部';
       state.saleQty = 1;
       state.customCooling = false;
-      state.selected = categoryItems()[0]?.id ?? null;
+      const nextItems = categoryItems();
+      state.selected = (nextItems.find(x => x.imageUrl) || nextItems[0])?.id ?? null;
       root.querySelectorAll('[data-market-category]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.marketCategory === state.category)));
       root.querySelector('#market-dynamic-filters').innerHTML = renderDynamicFilters();
       updateResults(root);
