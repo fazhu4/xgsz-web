@@ -63,6 +63,13 @@ function formatMarketRow(item, opts) {
       .filter(Boolean)
       .slice(0, 4);
 
+    const specPairs = [
+      { k: '芯片品牌', v: item.brand || 'NVIDIA' },
+      { k: '单卡显存', v: (item.memory || 0) + ' GB' },
+      { k: '当前规模', v: opts.cards + '卡(' + (Number(item.memory || 0) * opts.cards) + 'G)' },
+      { k: '八卡包月', v: '¥' + money(item.monthly8) }
+    ];
+
     return {
       id: item.id,
       category: item.category,
@@ -76,6 +83,7 @@ function formatMarketRow(item, opts) {
       badgeKind: 'rental',
       stockText: '',
       tags,
+      specPairs,
       priceLabel: isTraffic ? '公网出网单价' : opts.cards + ' 卡' + mode.label + '报价',
       pricePrefix: '¥',
       priceValue: money(displayNum),
@@ -121,6 +129,31 @@ function formatMarketRow(item, opts) {
     ? '均可定制双卡/四卡（水冷/液冷）'
     : ((item.specs && (item.specs.brands || item.specs.formFactor)) || '支持批量采购询价');
 
+  const sp = item.specs || {};
+  let specPairs = [];
+  if (item.category === 'server') {
+    specPairs = [
+      { k: '系统内存', v: sp.systemMemory || '按需选配' },
+      { k: '机头平台', v: sp.chassis || item.brand || '—' },
+      { k: '单卡显存', v: item.memory ? item.memory + ' GB' : '—' },
+      { k: '维保定制', v: (sp.warranty || '三年维保') + ' · 可水冷' }
+    ];
+  } else if (item.category === 'memory') {
+    specPairs = [
+      { k: '内存代际', v: sp.ddr || item.series || 'DDR' },
+      { k: '单条容量', v: sp.capacity || (item.memory ? item.memory + 'G' : '—') },
+      { k: '频率速率', v: sp.speed || '—' },
+      { k: '可选品牌', v: sp.brands || item.brand || '—' }
+    ];
+  } else {
+    specPairs = [
+      { k: '品牌架构', v: item.brand || 'NVIDIA' },
+      { k: '显存容量', v: sp.vram || (item.memory ? item.memory + 'G' : '—') },
+      { k: '产品形态', v: sp.formFactor || item.series || '单卡' },
+      { k: '产品系列', v: item.series || '专业计算卡' }
+    ];
+  }
+
   return {
     id: item.id,
     category: item.category,
@@ -134,6 +167,7 @@ function formatMarketRow(item, opts) {
     badgeKind: unquoted ? 'unquoted' : 'sale',
     stockText: item.stockQty != null ? '库存 ' + item.stockQty + ' ' + (item.stockUnit || '台') : '',
     tags,
+    specPairs,
     priceLabel: unquoted ? '当前状态' : '挂牌参考价',
     pricePrefix,
     priceValue,

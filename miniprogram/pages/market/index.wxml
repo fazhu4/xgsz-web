@@ -109,7 +109,6 @@
       <view class="market-summary-strip">
         <text class="summary-left">{{activeCategoryName}} · 共 {{rows.length}} 项</text>
         <text wx:if="{{category === 'rental'}}" class="summary-right">{{cards}} 卡 · {{billingLabel}}</text>
-        <text wx:else class="summary-right">现货/定制挂牌参考</text>
       </view>
     </view>
   </view>
@@ -150,38 +149,40 @@
     </view>
 
     <view wx:elif="{{splitByMedia}}">
-      <view class="mall-grid">
+      <view class="mall-hlist">
         <view
           wx:for="{{posterRows}}"
           wx:key="id"
-          class="mall-card"
+          class="mall-hcard"
           data-id="{{item.id}}"
           bindtap="openGpu"
         >
-          <view class="mall-media has-poster">
+          <view class="mall-hmedia">
             <image class="mall-poster-img" src="{{item.imageUrl}}" mode="aspectFit" lazy-load="{{true}}" />
           </view>
 
-          <view class="mall-body">
-            <view class="mall-price-bar">
+          <view class="mall-hbody">
+            <view class="mall-htop">
+              <view class="mall-htitle-wrap">
+                <view class="mall-title">{{item.name}}</view>
+              </view>
+              <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
+            </view>
+
+            <view class="mall-hspecs">
+              <view wx:for="{{item.specPairs}}" wx:for-item="sp" wx:key="k" class="mall-hspec-cell">
+                <text class="hspec-k">{{sp.k}}</text>
+                <text class="hspec-v">{{sp.v}}</text>
+              </view>
+            </view>
+
+            <view class="mall-hfoot">
               <view class="mall-price-row {{item.isUnquoted ? 'is-unquoted' : ''}}">
                 <text wx:if="{{item.pricePrefix}}" class="mall-prefix">{{item.pricePrefix}}</text>
                 <text class="mall-val">{{item.priceValue}}</text>
                 <text class="mall-unit">{{item.priceSuffix}}</text>
               </view>
-              <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
-            </view>
-
-            <view class="mall-title">{{item.name}}</view>
-
-            <view class="mall-tags">
               <text wx:if="{{item.stockText}}" class="mall-tag tag-stock">{{item.stockText}}</text>
-              <text wx:if="{{item.brand}}" class="mall-tag">{{item.brand}}</text>
-              <text wx:if="{{item.memory}}" class="mall-tag">{{item.memory}}G</text>
-            </view>
-
-            <view class="mall-foot">
-              <text class="mall-foot-note">{{item.footerNote}}</text>
             </view>
           </view>
         </view>
@@ -191,72 +192,78 @@
         <text>更多型号 · {{plainRows.length}} 款</text>
       </view>
 
-      <view class="mall-grid">
+      <view class="mall-hlist">
         <view
           wx:for="{{plainRows}}"
           wx:key="id"
-          class="mall-card is-no-media"
+          class="mall-hcard is-no-media"
           data-id="{{item.id}}"
           bindtap="openGpu"
         >
-          <view class="mall-body">
-            <view class="mall-price-bar">
+          <view class="mall-hbody">
+            <view class="mall-htop">
+              <view class="mall-htitle-wrap">
+                <view class="mall-title">{{item.name}}</view>
+              </view>
+              <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
+            </view>
+
+            <view class="mall-hspecs">
+              <view wx:for="{{item.specPairs}}" wx:for-item="sp" wx:key="k" class="mall-hspec-cell">
+                <text class="hspec-k">{{sp.k}}</text>
+                <text class="hspec-v">{{sp.v}}</text>
+              </view>
+            </view>
+
+            <view class="mall-hfoot">
               <view class="mall-price-row {{item.isUnquoted ? 'is-unquoted' : ''}}">
                 <text wx:if="{{item.pricePrefix}}" class="mall-prefix">{{item.pricePrefix}}</text>
                 <text class="mall-val">{{item.priceValue}}</text>
                 <text class="mall-unit">{{item.priceSuffix}}</text>
               </view>
-              <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
-            </view>
-
-            <view class="mall-title">{{item.name}}</view>
-
-            <view class="mall-tags">
               <text wx:if="{{item.stockText}}" class="mall-tag tag-stock">{{item.stockText}}</text>
-              <text wx:if="{{item.brand}}" class="mall-tag">{{item.brand}}</text>
-              <text wx:if="{{item.memory}}" class="mall-tag">{{item.memory}}G</text>
-            </view>
-
-            <view class="mall-foot">
-              <text class="mall-foot-note">{{item.footerNote}}</text>
             </view>
           </view>
         </view>
       </view>
     </view>
 
-    <view wx:else class="mall-grid {{isMixedSort ? 'is-mixed' : ''}}">
+    <view wx:else class="mall-hlist">
       <view
         wx:for="{{rows}}"
         wx:key="id"
-        class="mall-card {{item.imageUrl ? '' : 'is-no-media'}}"
+        class="mall-hcard {{item.imageUrl ? '' : 'is-no-media'}}"
         data-id="{{item.id}}"
         bindtap="openGpu"
       >
-        <view wx:if="{{item.imageUrl}}" class="mall-media has-poster">
+        <view wx:if="{{item.imageUrl}}" class="mall-hmedia">
           <image class="mall-poster-img" src="{{item.imageUrl}}" mode="aspectFit" lazy-load="{{true}}" />
         </view>
 
-        <view class="mall-body">
-          <view class="mall-price-bar">
+        <view class="mall-hbody">
+          <view class="mall-htop">
+            <view class="mall-htitle-wrap">
+              <view class="mall-title">{{item.name}}</view>
+              <text class="mall-brand">{{item.brand}}</text>
+            </view>
+            <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
+          </view>
+
+          <view class="mall-hspecs">
+            <view wx:for="{{item.specPairs}}" wx:for-item="sp" wx:key="k" class="mall-hspec-cell">
+              <text class="hspec-k">{{sp.k}}</text>
+              <text class="hspec-v">{{sp.v}}</text>
+            </view>
+          </view>
+
+          <view class="mall-hfoot">
             <view class="mall-price-row {{item.isUnquoted ? 'is-unquoted' : ''}}">
               <text wx:if="{{item.pricePrefix}}" class="mall-prefix">{{item.pricePrefix}}</text>
               <text class="mall-val">{{item.priceValue}}</text>
               <text class="mall-unit">{{item.priceSuffix}}</text>
             </view>
-            <text class="mall-badge {{item.badgeKind === 'sale' ? 'badge-sale' : item.badgeKind === 'unquoted' ? 'badge-unquoted' : ''}}">{{item.badgeText}}</text>
-          </view>
-
-          <view class="mall-title">{{item.name}}</view>
-
-          <view class="mall-tags">
             <text wx:if="{{item.stockText}}" class="mall-tag tag-stock">{{item.stockText}}</text>
-            <text wx:if="{{item.brand}}" class="mall-tag">{{item.brand}}</text>
-            <text wx:if="{{item.memory}}" class="mall-tag">{{item.memory}}G</text>
-          </view>
-
-          <view class="mall-foot">
-            <text class="mall-foot-note">{{item.footerNote}}</text>
+            <text wx:else class="mall-foot-note">{{item.footerNote}}</text>
           </view>
         </view>
       </view>
