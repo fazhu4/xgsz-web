@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 
-@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:website-tests;MODE=MySQL;DB_CLOSE_DELAY=-1"})
+@SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:website-tests;MODE=MySQL;DB_CLOSE_DELAY=-1","xgsz.auth.setup-token=Integration-Setup-Token-123"})
 @AutoConfigureMockMvc
 class WebsiteIntegrationTest {
     @Autowired MockMvc mvc;
@@ -60,11 +60,15 @@ class WebsiteIntegrationTest {
         mvc.perform(get("/api/public/content")).andExpect(jsonPath("$.data.settings.wecomName").value("")).andExpect(jsonPath("$.data.settings.wecomQr").value(""));
     }
     @Test void firstAdminSetupLoginAndLogoutAreRealServerSessions() throws Exception {
-        var credentials="{\"username\":\"website-owner\",\"password\":\"Integration-only-Password!\"}";
+        mvc.perform(post("/api/auth/setup").with(csrf()).contentType("application/json").content("{\"username\":\"website-owner\",\"password\":\"Integration-only-Password!\"}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/auth/setup").with(csrf()).contentType("application/json").content("{\"username\":\"website-owner\",\"password\":\"Integration-only-Password!\",\"setupToken\":\"wrong-token\"}"))
+            .andExpect(status().isForbidden());
+        var credentials="{\"username\":\"website-owner\",\"password\":\"Integration-only-Password!\",\"setupToken\":\"Integration-Setup-Token-123\"}";
         mvc.perform(post("/api/auth/setup").with(csrf()).contentType("application/json").content(credentials)).andExpect(status().isOk());
         mvc.perform(post("/api/auth/setup").with(csrf()).contentType("application/json").content(credentials)).andExpect(status().isConflict());
         mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"username\":\"website-owner\",\"password\":\"incorrect\"}")).andExpect(status().isUnauthorized());
-        var login=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content(credentials)).andExpect(status().isOk()).andReturn();
+        var login=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"username\":\"website-owner\",\"password\":\"Integration-only-Password!\"}")).andExpect(status().isOk()).andReturn();
         var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
         mvc.perform(get("/api/admin/content").session(session)).andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout").session(session).with(csrf())).andExpect(status().isOk());
@@ -83,8 +87,16 @@ class WebsiteIntegrationTest {
     }
     @Test void inquiryIsValidatedStoredAndOnlyVisibleToManagers() throws Exception {
         mvc.perform(post("/api/public/inquiries").with(csrf()).contentType("application/json").content("{\"name\":\"访客\"}")).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/public/inquiries").with(csrf()).contentType("application/json").content("{\"name\":\"访客\",\"phone\":\"13800138000\",\"company\":\"企业\",\"intent\":\"GPU方案\",\"message\":\"整机需求\",\"consent\":true}")).andExpect(status().isCreated()).andExpect(jsonPath("$.data.id").isString());
+        String body="{\"name\":\"访客\",\"phone\":\"13800138000\",\"company\":\"企业\",\"intent\":\"GPU方案\",\"message\":\"整机需求\",\"consent\":true,\"clientRequestId\":\"req-idemp-1\"}";
+        var first=json.readTree(mvc.perform(post("/api/public/inquiries").with(csrf()).contentType("application/json").content(body)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
+        String inquiryId=first.path("id").asText();
+        var retry=json.readTree(mvc.perform(post("/api/public/inquiries").with(csrf()).contentType("application/json").content(body)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
+        org.junit.jupiter.api.Assertions.assertEquals(inquiryId,retry.path("id").asText());
+        String changedBody="{\"name\":\"访客\",\"phone\":\"13800138000\",\"company\":\"企业\",\"intent\":\"GPU方案\",\"message\":\"修改后的需求\",\"consent\":true,\"clientRequestId\":\"req-idemp-1\"}";
+        mvc.perform(post("/api/public/inquiries").with(csrf()).contentType("application/json").content(changedBody)).andExpect(status().isConflict());
         mvc.perform(get("/api/admin/inquiries")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/inquiries").with(user("manager"))).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].company").value("企业"));
+        mvc.perform(patch("/api/admin/inquiries/"+inquiryId).with(user("manager")).with(csrf()).contentType("application/json").content("{\"status\":\"done\",\"expectedStatus\":\"pending\"}")).andExpect(status().isOk());
+        mvc.perform(patch("/api/admin/inquiries/"+inquiryId).with(user("manager")).with(csrf()).contentType("application/json").content("{\"status\":\"done\",\"expectedStatus\":\"pending\"}")).andExpect(status().isConflict());
     }
 }

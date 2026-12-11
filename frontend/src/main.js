@@ -171,6 +171,14 @@ document.addEventListener('click', e => {
   if(trigger.dataset.slide!==undefined){const slide=content.carousels[Number(trigger.dataset.slide)];const image=document.querySelector('#hero-image'),link=document.querySelector('#hero-slide-link');if(slide&&image&&link){image.src=slide.imageUrl;link.textContent=slide.title;link.href=slide.redirectUrl||'#/';document.querySelectorAll('[data-slide]').forEach(x=>x.setAttribute('aria-pressed',String(x===trigger)));}}
   if (trigger.dataset.industry !== undefined) { document.querySelectorAll('[data-industry]').forEach(x => x.setAttribute('aria-selected', String(x === trigger))); document.querySelector('#industry-panel').innerHTML = industryPanel(trigger.dataset.industry); }
 });
+document.addEventListener('input', e => {
+  const form = e.target.closest?.('#inquiry-form');
+  if (form) delete form.dataset.requestId;
+});
+document.addEventListener('change', e => {
+  const form = e.target.closest?.('#inquiry-form');
+  if (form) delete form.dataset.requestId;
+});
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'inquiry-form') return; e.preventDefault();
   const data = new FormData(e.target);
@@ -179,8 +187,11 @@ document.addEventListener('submit', async e => {
   button.disabled = true; button.textContent = '正在提交…';
   document.querySelector('#form-error').textContent = '';
   try {
-    const payload = { name:String(data.get('name')).trim(), phone:String(data.get('phone')).trim(), company:String(data.get('company')).trim(), intent:String(data.get('intent')), message:String(data.get('message')).trim(), consent:data.get('consent') === 'on' };
+    let reqId = e.target.dataset.requestId;
+    if (!reqId) { reqId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`; e.target.dataset.requestId = reqId; }
+    const payload = { name:String(data.get('name')).trim(), phone:String(data.get('phone')).trim(), company:String(data.get('company')).trim(), intent:String(data.get('intent')), message:String(data.get('message')).trim(), consent:data.get('consent') === 'on', clientRequestId: reqId };
     const receipt = await api('/public/inquiries',{method:'POST',body:JSON.stringify(payload)});
+    delete e.target.dataset.requestId;
     const request = {...receipt,name:payload.name,company:payload.company,intent:payload.intent};
     showDialog('需求已提交', `<div class="success-icon">${icon('check')}</div><p>需求已保存到业务后台。请保留回执编号，工作人员可在后台查看并处理本次需求。</p><div class="request-summary"><b>${escapeHTML(request.intent)}</b><span>${escapeHTML(request.company)}</span><small>回执编号：${escapeHTML(request.id)}</small></div><button class="button full-width" id="download-receipt">导出提交回执 ${icon('download')}</button>`);
     document.querySelector('#download-receipt')?.addEventListener('click',() => downloadReceipt(request));

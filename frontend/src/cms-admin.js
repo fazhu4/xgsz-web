@@ -41,9 +41,10 @@ export class CmsAdmin {
     if(def.type==='image')return `<div data-field="${esc(def.key)}">${imageField(def.label,path,value)}${this.hint(def)}</div>`;
     if(def.type==='checkbox')return `<div data-field="${esc(def.key)}"><label class="checkbox"><input type="checkbox" name="${name}" data-cms-value ${value!==false?'checked':''}>${label}</label>${this.hint(def)}</div>`;
     if(def.type==='products')return `<fieldset class="cms-product-select" data-field="${esc(def.key)}"><legend>${label}</legend>${this.hint(def)}${getContent().products.map(p=>`<label class="checkbox"><input type="checkbox" data-product-id="${p.productId}" ${value?.includes(p.productId)?'checked':''}>${esc(p.name)}</label>`).join('')||'<p>请先添加产品。</p>'}</fieldset>`;
-    if(def.type==='textarea'||path.endsWith('Title')||path.endsWith('Desc'))return `<div class="field" data-field="${esc(def.key)}"><label for="${uid}">${label}</label><textarea id="${uid}" name="${name}" rows="3" maxlength="8000" data-cms-value ${required}>${esc(value)}</textarea>${this.hint(def)}</div>`;
+    const maxLen=Number(def.maxLength);
+    if(def.type==='textarea'||path.endsWith('Title')||path.endsWith('Desc'))return `<div class="field" data-field="${esc(def.key)}"><label for="${uid}">${label}</label><textarea id="${uid}" name="${name}" rows="3" maxlength="${Number.isFinite(maxLen)?maxLen:8000}" data-cms-value ${required}>${esc(value)}</textarea>${this.hint(def)}</div>`;
     const type=def.type==='password'?'password':['number','money','latitude','longitude'].includes(def.type)?'number':'text';
-    return `<div class="field" data-field="${esc(def.key)}"><label for="${uid}">${label}</label><input id="${uid}" name="${name}" type="${type}" data-cms-value value="${esc(value??(type==='number'?0:''))}" ${required} ${type==='number'?`step="${def.type==='number'?1:'any'}" ${['number','money'].includes(def.type)?'min="0"':''}`:'maxlength="1000"'} ${type==='password'?'autocomplete="new-password"':''}>${type==='password'?'<small>新增时至少12个字符；编辑时留空保留原密码。</small>':''}${this.hint(def)}</div>`;
+    return `<div class="field" data-field="${esc(def.key)}"><label for="${uid}">${label}</label><input id="${uid}" name="${name}" type="${type}" data-cms-value value="${esc(value??(type==='number'?0:''))}" ${required} ${type==='number'?`step="${def.type==='number'?1:'any'}" ${['number','money'].includes(def.type)?'min="0"':''}`:`maxlength="${Number.isFinite(maxLen)?maxLen:1000}"`} ${type==='password'?'autocomplete="new-password"':''}>${type==='password'?'<small>新增时至少12个字符；编辑时留空保留原密码。</small>':''}${this.hint(def)}</div>`;
   }
   editableFields(def){const keys=Array.isArray(def.adminFields)?new Set(def.adminFields):null;return keys?def.fields.filter(field=>keys.has(field.key)):def.fields;}
   pageFieldSections(def,value){
@@ -94,7 +95,7 @@ export class CmsAdmin {
       this.modal(row.id?'编辑记录':`新增${this.definition().label}`,`<form id="cms-record-form" data-id="${row.id||''}" data-version="${row.version||0}" data-section="${esc(this.section)}"><div class="modal-body cms-fields">${this.fields(this.definition().fields,row)}</div><div class="modal-footer"><p class="form-error" role="alert"></p><button type="button" class="secondary" data-close>取消</button><button class="primary" type="submit">保存记录</button></div></form>`);return;
     }
     if(b.dataset.cmsDelete){const row=this.rows.find(x=>String(x.id)===b.dataset.cmsDelete);this.modal('删除这条记录？',`<div class="modal-body"><p>「${esc(this.title(row))}」将从当前列表中删除。</p><p class="form-error" role="alert"></p></div><div class="modal-footer"><button type="button" class="secondary" data-close>取消</button><button type="button" class="danger" data-cms-confirm="${row.id}" data-version="${row.version}">确认删除</button></div>`);return;}
-    if(b.dataset.cmsConfirm){b.disabled=true;try{await api(`/admin/catalog/${this.section.slice(8)}/${b.dataset.cmsConfirm}?version=${b.dataset.version}`,{method:'DELETE'});this.closeModal();await this.refresh();this.notify('记录已删除。');}catch(e){const error=b.closest('dialog')?.querySelector('.form-error');if(error)error.textContent=e.message;}finally{if(b.isConnected)b.disabled=false;}}
+    if(b.dataset.cmsConfirm){b.disabled=true;try{await api(`/admin/catalog/${this.section.slice(8)}/${b.dataset.cmsConfirm}?version=${b.dataset.version}`,{method:'DELETE'});this.closeModal();const ok=await this.refresh();this.notify(ok?'记录已删除。':'记录已删除，但列表刷新失败，请刷新页面。');}catch(e){const error=b.closest('dialog')?.querySelector('.form-error');if(error){error.innerHTML=e.status===401?'登录状态已过期。<a href="#/overview" target="_blank" rel="noopener">新窗口登录后再重试 ↗</a>':esc(e.message);}}finally{if(b.isConnected)b.disabled=false;}}
   }
   refreshRepeatLabels(container){[...container.children].filter(row=>row.matches('[data-repeat-row]')).forEach((row,index)=>{const label=row.querySelector(':scope > summary small');if(label)label.textContent=`第 ${index+1} 项`;});}
   async submit(event){const form=event.target;if(!['cms-page-form','cms-record-form'].includes(form.id))return;event.preventDefault();if(form.dataset.saving||form.dataset.uploading)return;
@@ -103,9 +104,9 @@ export class CmsAdmin {
     try {const path=form.id==='cms-page-form'?`/admin/pages/${section.slice(5)}`:`/admin/catalog/${section.slice(8)}${form.dataset.id?'/'+form.dataset.id:''}`;
       const result=await api(path,{method:form.id==='cms-record-form'&&!form.dataset.id?'POST':'PUT',body:JSON.stringify(value)});
       if(!form.isConnected||this.section!==section)return;
-      if(form.id==='cms-page-form'){this.page=result;form.dataset.version=result.version;this.notify('页面已保存，刷新官网即可查看。');}
-      else{this.closeModal();await this.refresh();this.notify('内容已保存。');}
-    }catch(e){const error=form.querySelector('.form-error');if(error)error.textContent=e.message;}
+      if(form.id==='cms-page-form'){this.page=result;form.dataset.version=result.version;const errNode=form.querySelector('.form-error');if(errNode)errNode.textContent='';this.notify('页面已保存，刷新官网即可查看。');}
+      else{this.closeModal();const ok=await this.refresh();this.notify(ok?'内容已保存。':'内容已保存，但刷新列表失败，请刷新页面。');}
+    }catch(e){const error=form.querySelector('.form-error');if(error){if(e.status===401)error.innerHTML='登录状态已过期，当前输入仍保留。<a href="#/overview" target="_blank" rel="noopener">新窗口登录后再点保存 ↗</a>';else if(e.status===409&&form.id==='cms-page-form')error.innerHTML=`${esc(e.message)} <button type="button" class="link-button" data-retry>加载最新页面</button>`;else error.textContent=e.message;}}
     finally{delete form.dataset.saving;if(form.isConnected)form.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=false);}
   }
 }

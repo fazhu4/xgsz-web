@@ -68,4 +68,24 @@ class WebsiteLegacyMigrationTest {
         db.update("UPDATE Admins SET isEnable=0 WHERE userName='racing-admin'");
         mvc.perform(get("/api/admin/content").session(session)).andExpect(status().isUnauthorized());
     }
+    @Test void caseInsensitiveLoginCanonicalizesIdentityAndBlocksSelfDisable() throws Exception {
+        var created=catalog.save("admins",null,new LinkedHashMap<>(Map.of("userName","CaseAdmin","password","Case-Password-12","enable",true)));
+        var login=mvc.perform(post("/api/auth/login").with(csrf()).contentType("application/json").content("{\"username\":\"caseadmin\",\"password\":\"Case-Password-12\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value("CaseAdmin")).andReturn();
+        var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
+        var disable=new LinkedHashMap<>(created);disable.put("password","");disable.put("enable",false);
+        mvc.perform(put("/api/admin/catalog/admins/"+created.get("id")).session(session).with(csrf()).contentType("application/json").content(json.writeValueAsString(disable)))
+            .andExpect(status().isConflict());
+    }
+    @Test @org.springframework.transaction.annotation.Transactional void disablingBasicInformationDoesNotHideOrOverwriteSiteSettingsContacts() throws Exception {
+        db.update("DELETE FROM site_catalog_meta WHERE kind='basicInformation'");
+        db.update("DELETE FROM BasicInformation");
+        db.update("INSERT INTO BasicInformation(phone,email,address,icp,isEnable) VALUES('400-111-2222','old@example.com','旧地址','备案1',0)");
+        var settings=(Map<String,Object>)service.content(true).get("settings");
+        service.settings(new LinkedHashMap<>(Map.of("version",settings.get("version"),"phone","400-888-9999","email","ok@example.com","address","新总部")));
+        var publicSettings=(Map<?,?>)service.content(false).get("settings");
+        assertEquals("400-888-9999",publicSettings.get("phone"));
+        assertEquals("ok@example.com",publicSettings.get("email"));
+        assertEquals("新总部",publicSettings.get("address"));
+    }
 }

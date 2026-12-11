@@ -222,6 +222,11 @@ class WebsiteMarketTest {
         var badPoster = catalogServerInput().put("imageUrl", "/assets/posters/..");
         mvc.perform(post("/api/admin/market/catalog").with(user("owner")).with(csrf()).contentType("application/json").content(badPoster.toString()))
             .andExpect(status().isBadRequest());
+
+        var nullPoster = catalogServerInput();
+        nullPoster.putArray("posters").addNull();
+        mvc.perform(post("/api/admin/market/catalog").with(user("owner")).with(csrf()).contentType("application/json").content(nullPoster.toString()))
+            .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -257,5 +262,34 @@ class WebsiteMarketTest {
             .andExpect(status().isConflict());
         mvc.perform(put("/api/admin/market-settings").with(user("owner")).with(csrf()).contentType("application/json").content("{\"trafficRate\":-1,\"version\":" + (version + 1) + "}"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void historyRetainsHistoricalUnitAndMatchesSpecsKeywordsAndCleansStaleRentalNotes() throws Exception {
+        var rSpecs = json.readTree(mvc.perform(get("/api/public/market/price-history").queryParam("keyword", "2T 内存")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertTrue(rSpecs.path("series").size() > 0, "Expected specs/use keyword '2T 内存' to match in price-history");
+
+        var catalog = read("/api/public/content").path("marketCatalog").path("items");
+        String note5090 = "";
+        for (var item : catalog) {
+            if ("gpu-5090".equals(item.path("id").asText())) note5090 = item.path("rentalNote").asText("");
+        }
+        assertFalse(note5090.contains("16,500"), "Expected stale hardcoded price removed from gpu-5090 rentalNote");
+
+        var created = json.readTree(mvc.perform(post("/api/admin/market/catalog").with(user("owner")).with(csrf()).contentType("application/json")
+            .content(catalogServerInput().put("name", "单位切换卡").put("priceUnit", "元/卡").put("price", 50000).toString()))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
+        String cid = created.path("id").asText();
+        try {
+            db.update("UPDATE site_market_price_history SET price_date='2026-10-01' WHERE item_id=?", cid);
+            var updatePayload = catalogServerInput().put("name", "单位切换卡").put("priceUnit", "元/模组").put("price", 400000).put("version", 1);
+            mvc.perform(put("/api/admin/market/catalog/" + cid).with(user("owner")).with(csrf()).contentType("application/json").content(updatePayload.toString()))
+                .andExpect(status().isOk());
+            var oldRange = read("/api/public/market/price-history?itemId=" + cid + "&from=2026-09-25&to=2026-10-10");
+            assertEquals("元/卡", oldRange.path("series").get(0).path("unit").asText());
+            assertEquals("元/模组", oldRange.path("series").get(0).path("currentQuote").path("unit").asText());
+        } finally {
+            mvc.perform(delete("/api/admin/market/catalog/" + cid + "?version=2").with(user("owner")).with(csrf())).andExpect(status().isOk());
+        }
     }
 }

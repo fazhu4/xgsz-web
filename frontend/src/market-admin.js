@@ -148,8 +148,8 @@ export class MarketAdmin {
 
         <div id="market-edit-rental-fields" ${row.category === 'rental' ? '' : 'hidden'}>
           <div class="form-columns">
-            ${input('八卡整机月价（元）', 'monthly8', row.monthly8 ?? 0, 'number', 'min="0" max="999999999.99" step="0.01"')}
-            ${input('单卡小时参考价（元）', 'hourly', row.hourly ?? 0, 'number', 'min="0" max="999999.99" step="0.01"')}
+            ${input('八卡整机月价（元）', 'monthly8', row.monthly8 ?? '', 'number', 'min="0" max="999999999.99" step="0.01"')}
+            ${input('单卡小时参考价（元）', 'hourly', row.hourly ?? '', 'number', 'min="0" max="999999.99" step="0.01"')}
           </div>
           <p id="market-admin-price-preview" class="market-editor-calculation" role="status"></p>
           ${input('租赁补充说明', 'rentalNote', row.rentalNote || '', 'text', 'maxlength="300" placeholder="例如：近期参考或交付说明"')}
@@ -160,15 +160,17 @@ export class MarketAdmin {
             ${select('报价方式', 'priceMode', row.priceMode || 'fixed', [['fixed', '固定挂牌价'], ['range', '区间报价'], ['unquoted', '暂无报价（询价）']])}
             ${input('价格单位', 'priceUnit', row.priceUnit || '元/台', 'text', 'maxlength="30" placeholder="元/台 / 元/卡 / 元/条"')}
           </div>
-          <div class="form-columns" id="market-sale-price-row">
+          <div id="market-sale-fixed-row">
             ${input('挂牌价格（元）', 'price', row.price ?? '', 'number', 'min="0" max="999999999999.99" step="0.01"')}
-            ${input('参考库存（留空表示待确认）', 'stockQty', row.stockQty ?? '', 'number', 'min="0" max="10000000" step="1"')}
           </div>
           <div class="form-columns" id="market-sale-range-row" ${row.priceMode === 'range' ? '' : 'hidden'}>
             ${input('区间最低价（元）', 'minPrice', row.minPrice ?? '', 'number', 'min="0" max="999999999999.99" step="0.01"')}
             ${input('区间最高价（元）', 'maxPrice', row.maxPrice ?? '', 'number', 'min="0" max="999999999999.99" step="0.01"')}
           </div>
-          ${input('库存单位', 'stockUnit', row.stockUnit || '台', 'text', 'maxlength="20" placeholder="台 / 张 / 条"')}
+          <div class="form-columns" id="market-sale-stock-row">
+            ${input('参考库存（留空表示待确认）', 'stockQty', row.stockQty ?? '', 'number', 'min="0" max="10000000" step="1"')}
+            ${input('库存单位', 'stockUnit', row.stockUnit || '台', 'text', 'maxlength="20" placeholder="台 / 张 / 条"')}
+          </div>
         </div>
 
         ${input('配置 / 适用说明', 'use', row.use, 'text', 'maxlength="400" placeholder="例如 配置：2T内存，浪潮机头，三年维保"')}
@@ -186,6 +188,7 @@ export class MarketAdmin {
     </form>`);
 
     const form = document.querySelector('#market-edit-form');
+    this.syncEditControls(form);
     const preview = () => {
       const amount = form.elements.monthly8.valueAsNumber;
       const box = form.querySelector('#market-admin-price-preview');
@@ -197,63 +200,123 @@ export class MarketAdmin {
     preview();
   }
 
+  syncEditControls(form) {
+    if (!form) return;
+    const isRental = (form.elements.category?.value || 'server') === 'rental';
+    const rentalBox = form.querySelector('#market-edit-rental-fields');
+    const saleBox = form.querySelector('#market-edit-sale-fields');
+    if (rentalBox) {
+      rentalBox.hidden = !isRental;
+      rentalBox.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = !isRental; });
+    }
+    if (saleBox) {
+      saleBox.hidden = isRental;
+      saleBox.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = isRental; });
+    }
+    if (!isRental) {
+      const mode = form.elements.priceMode?.value || 'fixed';
+      const fixedRow = form.querySelector('#market-sale-fixed-row');
+      const rangeRow = form.querySelector('#market-sale-range-row');
+      if (fixedRow) {
+        fixedRow.hidden = mode !== 'fixed';
+        fixedRow.querySelectorAll('input').forEach(el => { el.disabled = mode !== 'fixed'; });
+      }
+      if (rangeRow) {
+        rangeRow.hidden = mode !== 'range';
+        rangeRow.querySelectorAll('input').forEach(el => { el.disabled = mode !== 'range'; });
+      }
+    }
+  }
+
+  syncHistoryControls(form) {
+    if (!form) return;
+    const st = form.elements.priceStatus?.value || 'fixed';
+    const fixedEl = form.querySelector('#history-fixed-wrap');
+    const rangeEl = form.querySelector('#history-range-wrap');
+    if (fixedEl) {
+      fixedEl.hidden = st !== 'fixed';
+      fixedEl.querySelectorAll('input').forEach(el => { el.disabled = st !== 'fixed'; });
+    }
+    if (rangeEl) {
+      rangeEl.hidden = st !== 'range';
+      rangeEl.querySelectorAll('input').forEach(el => { el.disabled = st !== 'range'; });
+    }
+  }
+
   async openHistoryModal(id) {
     try {
       const data = await api(`/admin/market/${encodeURIComponent(id)}/price-history`);
       const item = data.item;
       const points = data.points || [];
-      const metricDefault = item.category === 'rental' ? 'monthly8' : 'sale';
+      this._historyPoints = points;
       const metricOptions = item.category === 'rental'
         ? `<option value="monthly8">八卡月租 (monthly8)</option><option value="hourly">小时参考 (hourly)</option>`
         : `<option value="sale">挂牌单价 (sale)</option>`;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
+      const pointPriceText = p => {
+        if (p.priceStatus === 'range' && p.minPrice != null && p.maxPrice != null) {
+          return `¥${money(p.minPrice)}–${money(p.maxPrice)} ${esc(p.unit)}（区间）`;
+        }
+        if (p.priceStatus === 'unquoted' || p.price == null) return '暂无报价';
+        return `¥${money(p.price)} ${esc(p.unit)}`;
+      };
 
       this.modal(`价格走势点位 · ${esc(item.name)}`, `<div class="modal-body market-history-modal">
-        <form id="market-history-add-form" data-item-id="${esc(id)}">
-          <p class="market-editor-note">新增历史或近期报价点位（支持同口径补录，同日同口径不同值请先核对）。</p>
+        <form id="market-history-add-form" data-item-id="${esc(id)}" data-edit-version="">
+          <p class="market-editor-note" id="history-form-mode">新增历史或近期报价点位（支持固定价、区间价与暂无报价；同日同口径同依据点位可点击下方编辑更新）。</p>
           <div class="form-columns">
             <label class="field">日期<input name="date" type="date" value="${today}" required></label>
             <label class="field">报价口径<select name="metric">${metricOptions}</select></label>
           </div>
           <div class="form-columns">
-            <label class="field">点位状态<select name="priceStatus"><option value="fixed">固定报价</option><option value="unquoted">暂无报价（断线）</option></select></label>
+            <label class="field">数据依据<select name="basis"><option value="site">本站报价 (site)</option><option value="manual">手工补录 (manual)</option></select></label>
+            <label class="field">点位状态<select name="priceStatus"><option value="fixed">固定报价</option><option value="range">区间报价</option><option value="unquoted">暂无报价（断线）</option></select></label>
+          </div>
+          <div id="history-fixed-wrap">
             <label class="field">价格（元）<input name="price" type="number" min="0" step="0.01" placeholder="固定报价时必填"></label>
+          </div>
+          <div class="form-columns" id="history-range-wrap" hidden>
+            <label class="field">区间最低价（元）<input name="minPrice" type="number" min="0" step="0.01" placeholder="最低价"></label>
+            <label class="field">区间最高价（元）<input name="maxPrice" type="number" min="0" step="0.01" placeholder="最高价"></label>
           </div>
           <div class="form-columns">
             <label class="field">来源<input name="source" value="site" maxlength="40" placeholder="site / market-feed"></label>
-            <label class="field">备注<input name="note" maxlength="200" placeholder="例如：周度行情同步"></label>
+            <label class="field">备注（走势点位对外展示）<input name="note" maxlength="200" placeholder="例如：周度行情同步（对外展示）"></label>
           </div>
           <p class="form-error" role="alert" tabindex="-1"></p>
-          <button type="submit" class="primary">新增价格点位</button>
+          <div class="table-actions"><button type="submit" class="primary" id="history-submit-btn">新增价格点位</button><button type="button" class="secondary" id="history-cancel-edit" hidden>取消编辑</button></div>
         </form>
         <div class="market-history-table-wrap">
           <h3>已记录点位（${points.length}）</h3>
-          <table><thead><tr><th>日期</th><th>口径</th><th>价格 / 状态</th><th>来源</th><th>备注</th></tr></thead>
-          <tbody>${points.map(p => `<tr><td>${esc(p.date)}</td><td>${esc(p.metric)}</td><td>${p.priceStatus === 'unquoted' || p.price == null ? '暂无报价' : `¥${money(p.price)} ${esc(p.unit)}`}</td><td>${esc(p.source)}</td><td>${esc(p.note || '—')}</td></tr>`).join('') || '<tr><td colspan="5">暂无历史点位</td></tr>'}</tbody></table>
+          <table><thead><tr><th>日期</th><th>口径 / 依据</th><th>价格 / 状态</th><th>来源</th><th>备注</th><th>操作</th></tr></thead>
+          <tbody>${points.map((p, idx) => `<tr><td>${esc(p.date)}</td><td>${esc(p.metric)} · ${esc(p.basis || 'site')}</td><td>${pointPriceText(p)}</td><td>${esc(p.source)}</td><td>${esc(p.note || '—')}</td><td><button type="button" class="link-button" data-history-edit="${idx}">编辑</button></td></tr>`).join('') || '<tr><td colspan="6">暂无历史点位</td></tr>'}</tbody></table>
         </div>
       </div><div class="modal-footer"><button type="button" class="secondary" data-close>关闭</button></div>`);
+      this.syncHistoryControls(document.querySelector('#market-history-add-form'));
     } catch (error) {
-      this.notify(error.message);
+      this.error(error, null);
     }
   }
 
   change(event) {
+    const historyForm = event.target.closest('#market-history-add-form');
+    if (historyForm && event.target.name === 'priceStatus') {
+      this.syncHistoryControls(historyForm);
+      return;
+    }
     const form = event.target.closest('#market-edit-form');
     if (!form) return;
     if (event.target.name === 'category') {
       const isRental = event.target.value === 'rental';
-      form.querySelector('#market-edit-rental-fields').hidden = !isRental;
-      form.querySelector('#market-edit-sale-fields').hidden = isRental;
       const cat = event.target.value;
       if (!isRental) {
         form.elements.priceUnit.value = cat === 'server' ? '元/台' : cat === 'memory' ? '元/条' : '元/卡';
         form.elements.stockUnit.value = cat === 'memory' ? '条' : cat === 'gpu' ? '张' : '台';
       }
+      this.syncEditControls(form);
     }
     if (event.target.name === 'priceMode') {
-      const mode = event.target.value;
-      form.querySelector('#market-sale-price-row').hidden = mode === 'range';
-      form.querySelector('#market-sale-range-row').hidden = mode !== 'range';
+      this.syncEditControls(form);
     }
     if (event.target.id === 'market-poster-preset') {
       const val = event.target.value;
@@ -275,6 +338,46 @@ export class MarketAdmin {
       if (panel) panel.innerHTML = this.render(getContent(), filterVal);
       return;
     }
+    if (button.id === 'history-cancel-edit') {
+      const form = document.querySelector('#market-history-add-form');
+      if (!form) return;
+      form.dataset.editVersion = '';
+      form.elements.date.readOnly = false;
+      form.elements.metric.disabled = false;
+      form.elements.basis.disabled = false;
+      form.elements.price.value = '';
+      form.elements.minPrice.value = '';
+      form.elements.maxPrice.value = '';
+      form.elements.note.value = '';
+      form.querySelector('#history-submit-btn').textContent = '新增价格点位';
+      button.hidden = true;
+      form.querySelector('#history-form-mode').textContent = '新增历史或近期报价点位（支持固定价、区间价与暂无报价；同日同口径同依据点位可点击下方编辑更新）。';
+      return;
+    }
+    if (button.dataset.historyEdit !== undefined) {
+      const pt = (this._historyPoints || [])[Number(button.dataset.historyEdit)];
+      const form = document.querySelector('#market-history-add-form');
+      if (!pt || !form) return;
+      form.dataset.editVersion = String(pt.version || 1);
+      form.elements.date.value = pt.date || '';
+      form.elements.date.readOnly = true;
+      form.elements.metric.value = pt.metric || 'sale';
+      form.elements.metric.disabled = true;
+      form.elements.basis.value = pt.basis || 'site';
+      form.elements.basis.disabled = true;
+      form.elements.priceStatus.value = pt.priceStatus || 'fixed';
+      form.elements.price.value = pt.price ?? '';
+      form.elements.minPrice.value = pt.minPrice ?? '';
+      form.elements.maxPrice.value = pt.maxPrice ?? '';
+      form.elements.source.value = pt.source || 'site';
+      form.elements.note.value = pt.note || '';
+      this.syncHistoryControls(form);
+      form.querySelector('#history-submit-btn').textContent = '更新此点位';
+      form.querySelector('#history-cancel-edit').hidden = false;
+      form.querySelector('#history-form-mode').textContent = `正在编辑 ${pt.date} · ${pt.metric} · ${pt.basis || 'site'}（v${pt.version || 1}）`;
+      form.querySelector('.form-error').textContent = '';
+      return;
+    }
     if (button.hasAttribute('data-market-admin-new')) return this.edit();
     if (button.dataset.marketAdminEdit) return this.edit(button.dataset.marketAdminEdit);
     if (button.dataset.marketAdminHistory) return this.openHistoryModal(button.dataset.marketAdminHistory);
@@ -294,14 +397,12 @@ export class MarketAdmin {
       if (button.dataset.marketAdminToggle) {
         const payload = this.buildCatalogPayload(row, { published: !row.published });
         await api(`/admin/market/catalog/${encodeURIComponent(row.id)}`, { method: 'PUT', body: JSON.stringify(payload) });
-        await loadContent(true);
       } else {
         await api(`/admin/market/catalog/${encodeURIComponent(row.id)}?version=${row.version}`, { method: 'DELETE' });
-        await loadContent(true);
         this.closeModal();
       }
-      await this.refresh();
-      this.notify(button.dataset.marketAdminToggle ? '商品展示状态已更新。' : '商品及走势记录已删除。');
+      const ok = await this.refresh();
+      this.notify(ok ? (button.dataset.marketAdminToggle ? '商品展示状态已更新。' : '商品及走势记录已删除。') : '操作已保存，但刷新列表失败，请刷新页面。');
     } catch (error) {
       this.error(error, document.querySelector('dialog'));
     } finally {
@@ -340,9 +441,24 @@ export class MarketAdmin {
   }
 
   error(error, container) {
-    if (error.status === 401) { this.refresh(); return; }
     const node = container?.querySelector('.form-error');
-    if (node) { node.textContent = error.message; node.focus(); }
+    if (error.status === 401) {
+      if (node) {
+        node.innerHTML = '登录状态已过期，当前输入仍保留。<a href="#/overview" target="_blank" rel="noopener">新窗口登录后再点保存 ↗</a>';
+        node.focus();
+      } else {
+        this.refresh();
+      }
+      return;
+    }
+    if (node) {
+      if (error.status === 409 && container?.id === 'market-settings-form') {
+        node.innerHTML = `${esc(error.message)} <button type="button" class="link-button" data-retry>加载最新配置</button>`;
+      } else {
+        node.textContent = error.message;
+      }
+      node.focus();
+    }
     else this.notify(error.message);
   }
 
@@ -351,35 +467,44 @@ export class MarketAdmin {
     if (!['market-edit-form', 'market-settings-form', 'market-history-add-form'].includes(form.id)) return;
     event.preventDefault();
     if (form.dataset.saving || form.dataset.uploading) return;
+    const disabledControls = [...form.querySelectorAll('input:disabled,select:disabled,textarea:disabled')];
+    disabledControls.forEach(c => c.disabled = false);
     const data = Object.fromEntries(new FormData(form));
+    disabledControls.forEach(c => c.disabled = true);
     const submit = form.querySelector('[type="submit"]'), original = submit.textContent;
     form.dataset.saving = 'true';
     submit.textContent = '正在保存…';
-    const controls = [...form.querySelectorAll('input,select,textarea,button')];
-    controls.forEach(c => c.disabled = true);
+    const reenable = [...form.querySelectorAll('input:not(:disabled),select:not(:disabled),textarea:not(:disabled),button:not(:disabled)')];
+    reenable.forEach(c => c.disabled = true);
 
     try {
       if (form.id === 'market-settings-form') {
         await api('/admin/market-settings', { method: 'PUT', body: JSON.stringify({ trafficRate: Number(data.trafficRate), version: Number(form.dataset.version) }) });
-        await loadContent(true);
-        await this.refresh();
-        this.notify('流量单价已保存，官网试算会同步更新。');
+        const ok = await this.refresh();
+        this.notify(ok ? '流量单价已保存，官网试算会同步更新。' : '流量单价已保存，但刷新列表失败，请刷新页面。');
       } else if (form.id === 'market-history-add-form') {
         const itemId = form.dataset.itemId;
+        const editVersion = Number(form.dataset.editVersion || 0);
         const point = {
           date: data.date,
           metric: data.metric,
-          basis: 'manual',
+          basis: data.basis || 'site',
           priceStatus: data.priceStatus,
           price: data.priceStatus === 'fixed' ? (data.price === '' ? null : Number(data.price)) : null,
-          source: data.source.trim() || 'manual',
+          minPrice: data.priceStatus === 'range' ? (data.minPrice === '' ? null : Number(data.minPrice)) : null,
+          maxPrice: data.priceStatus === 'range' ? (data.maxPrice === '' ? null : Number(data.maxPrice)) : null,
+          source: data.source.trim() || 'site',
           note: data.note.trim(),
-          version: 0
+          version: editVersion
         };
-        await api(`/admin/market/${encodeURIComponent(itemId)}/price-history`, { method: 'POST', body: JSON.stringify([point]) });
+        if (editVersion > 0) {
+          await api(`/admin/market/${encodeURIComponent(itemId)}/price-history`, { method: 'PUT', body: JSON.stringify(point) });
+        } else {
+          await api(`/admin/market/${encodeURIComponent(itemId)}/price-history`, { method: 'POST', body: JSON.stringify([point]) });
+        }
         this.closeModal();
         await this.openHistoryModal(itemId);
-        this.notify('价格点位已记录。');
+        this.notify(editVersion > 0 ? '价格点位已更新。' : '价格点位已记录。');
       } else {
         const id = form.dataset.id;
         const existing = id ? this.catalogItems().find(x => x.id === id) || {} : {};
@@ -396,12 +521,17 @@ export class MarketAdmin {
         const imgUrl = String(data.imageUrl || '').trim();
         const preset = officialPosters.find(p => p.thumb === imgUrl);
         let posters = Array.isArray(existing.posters) ? [...existing.posters] : [];
-        if (preset && !posters.some(p => p.thumb === preset.thumb)) {
-          posters = [{ thumb: preset.thumb, full: preset.full, label: preset.label }, ...posters];
-        } else if (!imgUrl) {
+        if (!imgUrl) {
           posters = [];
+        } else if (imgUrl !== (existing.imageUrl || '')) {
+          const entry = preset
+            ? { thumb: preset.thumb, full: preset.full, label: preset.label }
+            : { thumb: imgUrl, full: imgUrl, label: data.name.trim() };
+          posters = [entry, ...posters.filter(p => p.thumb !== imgUrl && p.thumb !== existing.imageUrl)];
         }
 
+        const isRental = data.category === 'rental';
+        const mode = isRental ? 'fixed' : data.priceMode;
         const payload = this.buildCatalogPayload(existing, {
           category: data.category,
           name: data.name.trim(),
@@ -412,15 +542,15 @@ export class MarketAdmin {
           series: data.series.trim(),
           use: data.use.trim(),
           specs,
-          priceMode: data.category === 'rental' ? 'fixed' : data.priceMode,
-          price: data.price === '' ? null : Number(data.price),
-          minPrice: data.minPrice === '' ? null : Number(data.minPrice),
-          maxPrice: data.maxPrice === '' ? null : Number(data.maxPrice),
+          priceMode: mode,
+          price: !isRental && mode === 'fixed' && data.price !== '' ? Number(data.price) : null,
+          minPrice: !isRental && mode === 'range' && data.minPrice !== '' ? Number(data.minPrice) : null,
+          maxPrice: !isRental && mode === 'range' && data.maxPrice !== '' ? Number(data.maxPrice) : null,
           priceUnit: data.priceUnit?.trim() || '元/台',
-          monthly8: Number(data.monthly8 || 0),
-          hourly: Number(data.hourly || 0),
-          rentalNote: data.rentalNote?.trim() || '',
-          stockQty: data.stockQty === '' ? null : Number(data.stockQty),
+          monthly8: isRental && data.monthly8 !== '' ? Number(data.monthly8) : null,
+          hourly: isRental && data.hourly !== '' ? Number(data.hourly) : null,
+          rentalNote: isRental ? (data.rentalNote?.trim() || '') : '',
+          stockQty: !isRental && data.stockQty !== '' ? Number(data.stockQty) : null,
           stockUnit: data.stockUnit?.trim() || '台',
           imageUrl: imgUrl,
           posters,
@@ -429,22 +559,26 @@ export class MarketAdmin {
           version: Number(form.dataset.version)
         });
         if (!payload.name || !payload.brand) throw new Error('商品名称和品牌不能为空。');
+        if (payload.category === 'rental' && (payload.monthly8 == null || !Number.isFinite(payload.monthly8) || payload.hourly == null || !Number.isFinite(payload.hourly))) {
+          throw new Error('算力租赁必须填写有效的八卡整机月价和单卡小时参考价（如为免费测试请显式填写 0）。');
+        }
         await api(id ? `/admin/market/catalog/${encodeURIComponent(id)}` : '/admin/market/catalog', {
           method: id ? 'PUT' : 'POST',
           body: JSON.stringify(payload)
         });
-        await loadContent(true);
         this.closeModal();
-        await this.refresh();
-        this.notify('商品已保存，官网和小程序会同步更新。');
+        const ok = await this.refresh();
+        this.notify(ok ? '商品已保存，官网和小程序会同步更新。' : '商品已保存，但刷新列表失败，请刷新页面。');
       }
     } catch (error) {
       this.error(error, form);
     } finally {
       if (form.isConnected) {
         delete form.dataset.saving;
-        controls.forEach(c => c.disabled = false);
+        reenable.forEach(c => c.disabled = false);
         submit.textContent = original;
+        if (form.id === 'market-edit-form') this.syncEditControls(form);
+        if (form.id === 'market-history-add-form') this.syncHistoryControls(form);
       }
     }
   }

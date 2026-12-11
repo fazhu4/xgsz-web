@@ -144,4 +144,35 @@ class WebsiteCmsTest {
         assertTrue(fields.containsAll(editable));
         assertEquals(editable,covered,"业务页面的控制台分组字段不一致");
     }
+    @Test void securityHardeningChecksSetupDisabledPageConflictAndDetailImagesBounds() throws Exception {
+        mvc.perform(get("/api/auth/session")).andExpect(status().isOk()).andExpect(jsonPath("$.data.setupRequired").value(false));
+        mvc.perform(post("/api/auth/setup").with(csrf()).contentType("application/json").content("{\"username\":\"attacker\",\"password\":\"AttackerPassword123!\"}"))
+            .andExpect(status().isForbidden());
+
+        var page=read("/api/admin/pages/products");
+        var stale=(com.fasterxml.jackson.databind.node.ObjectNode)page.deepCopy();
+        stale.put("version",stale.path("version").asLong()-1);
+        mvc.perform(put("/api/admin/pages/products").with(user("owner")).with(csrf()).contentType("application/json").content(json.writeValueAsString(stale)))
+            .andExpect(status().isConflict());
+
+        var oversized=json.createObjectNode().put("name","超长详情图").put("desc","测试").put("category","gpu");
+        var arr=oversized.putArray("detailImages");
+        for(int i=0;i<11;i++)arr.add("https://cdn.example.com/"+"x".repeat(950)+".png");
+        mvc.perform(post("/api/admin/products").with(user("owner")).with(csrf()).contentType("application/json").content(oversized.toString()))
+            .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/admin/catalog/brands").with(user("owner")).with(csrf()).contentType("application/json")
+            .content("{\"name\":\""+"A".repeat(201)+"\",\"description\":\"\"}"))
+            .andExpect(status().isBadRequest());
+
+        var badLink=(com.fasterxml.jackson.databind.node.ObjectNode)page.deepCopy();
+        badLink.put("taobaoUrl","/relative-path");
+        mvc.perform(put("/api/admin/pages/products").with(user("owner")).with(csrf()).contentType("application/json").content(json.writeValueAsString(badLink)))
+            .andExpect(status().isBadRequest());
+
+        var dupGroup=(com.fasterxml.jackson.databind.node.ObjectNode)page.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode)dupGroup.path("solutionGroups").get(1)).put("key","servers");
+        mvc.perform(put("/api/admin/pages/products").with(user("owner")).with(csrf()).contentType("application/json").content(json.writeValueAsString(dupGroup)))
+            .andExpect(status().isBadRequest());
+    }
 }

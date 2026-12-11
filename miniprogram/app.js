@@ -59,7 +59,9 @@ App({
   },
 
   ensureContent() {
-    if (this.globalData.content) return Promise.resolve(this.globalData.content);
+    if (this.globalData.content && Date.now() - (this.globalData.loadedAt || 0) < 30000) {
+      return Promise.resolve(this.globalData.content);
+    }
     return this.loadContent();
   }
 });

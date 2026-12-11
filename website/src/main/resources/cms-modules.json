@@ -8,6 +8,7 @@
         "key": "name",
         "label": "分类名称",
         "type": "text",
+        "maxLength": 200,
         "required": true
       },
       {
@@ -39,6 +40,7 @@
         "key": "name",
         "label": "品牌名称",
         "type": "text",
+        "maxLength": 200,
         "required": true
       },
       {
@@ -70,6 +72,7 @@
         "key": "name",
         "label": "证书名称",
         "type": "text",
+        "maxLength": 200,
         "required": true
       },
       {
@@ -101,6 +104,7 @@
         "key": "title",
         "label": "轮播标题",
         "type": "text",
+        "maxLength": 200,
         "required": true
       },
       {
@@ -188,6 +192,7 @@
         "key": "name",
         "label": "合作方向",
         "type": "text",
+        "maxLength": 200,
         "required": true
       },
       {
@@ -200,6 +205,7 @@
         "key": "contactInfo",
         "label": "对接说明",
         "type": "text",
+        "maxLength": 500,
         "required": false
       }
     ],
@@ -219,18 +225,21 @@
         "key": "icp",
         "label": "ICP备案号",
         "type": "text",
+        "maxLength": 200,
         "required": false
       },
       {
         "key": "publicSecurity",
         "label": "公安备案号",
         "type": "text",
+        "maxLength": 200,
         "required": false
       },
       {
         "key": "copyright",
         "label": "版权说明",
         "type": "text",
+        "maxLength": 200,
         "required": false
       },
       {
@@ -305,6 +314,7 @@
         "key": "status",
         "label": "订单状态",
         "type": "text",
+        "maxLength": 100,
         "required": true
       }
     ],
@@ -336,6 +346,7 @@
         "key": "remarks",
         "label": "账号备注",
         "type": "textarea",
+        "maxLength": 1000,
         "required": false
       },
       {
@@ -385,6 +396,7 @@
         "key": "address",
         "label": "地址说明",
         "type": "textarea",
+        "maxLength": 500,
         "required": true
       }
     ]

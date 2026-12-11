@@ -39,6 +39,7 @@ RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d \
 WORKDIR /opt/xgsz
 COPY --from=api /build/website/target/xgsz-website-1.0.0.jar /opt/xgsz/app.jar
 COPY init.sql /opt/xgsz/init.sql
+COPY database/upgrades/20261207-market-catalog-history.sql /opt/xgsz/upgrades/20261207-market-catalog-history.sql
 COPY docker/entrypoint.sh /opt/xgsz/entrypoint.sh
 RUN chmod +x /opt/xgsz/entrypoint.sh
 

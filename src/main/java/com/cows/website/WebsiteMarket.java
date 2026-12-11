@@ -2,6 +2,7 @@ package com.cows.website;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
@@ -81,7 +82,7 @@ public class WebsiteMarket {
         @Min(0) @Max(10000000) Integer stockQty,
         @Size(max = 20) String stockUnit,
         @Size(max = 500) String imageUrl,
-        List<PosterInput> posters,
+        @Size(max = 12) List<@NotNull @Valid PosterInput> posters,
         @NotNull @DecimalMin("0") @Digits(integer = 6, fraction = 0) BigDecimal sortOrder,
         @NotNull Boolean published,
         @Min(0) long version
@@ -409,6 +410,7 @@ public class WebsiteMarket {
             if (hrChanged) upsertHistoryPoint(id, "rental", "hourly", "site", date, input.hourly(), null, null, "fixed", "元/卡·时", "site", "后台维护小时参考价");
         } else {
             String oldMode = Objects.toString(existing.get("priceMode"), "");
+            String oldUnit = Objects.toString(existing.get("priceUnit"), "");
             BigDecimal oldPrice = toDecimal(existing.get("price"));
             BigDecimal oldMin = toDecimal(existing.get("minPrice"));
             BigDecimal oldMax = toDecimal(existing.get("maxPrice"));
@@ -423,6 +425,7 @@ public class WebsiteMarket {
 
             priceChanged = id == null
                 || !Objects.equals(oldMode, priceMode)
+                || !Objects.equals(oldUnit, priceUnit)
                 || !sameDecimal(oldPrice, pVal)
                 || !sameDecimal(oldMin, minVal)
                 || !sameDecimal(oldMax, maxVal);
@@ -528,9 +531,15 @@ public class WebsiteMarket {
         for (String text : primary) {
             if (norm(text).contains(kw)) return 40;
         }
+        var extraSpecs = new StringBuilder();
+        if (item.get("specs") instanceof Map<?, ?> specsMap) {
+            specsMap.values().forEach(v -> extraSpecs.append(' ').append(Objects.toString(v, "")));
+        }
         String secondary = Objects.toString(item.get("id"), "") + " "
             + Objects.toString(item.get("brand"), "") + " "
-            + Objects.toString(item.get("series"), "");
+            + Objects.toString(item.get("series"), "") + " "
+            + Objects.toString(item.get("use"), "")
+            + extraSpecs;
         return norm(secondary).contains(kw) ? 20 : 0;
     }
 
@@ -620,16 +629,30 @@ public class WebsiteMarket {
                         return pt;
                     }, id, metric, fromIso, toIso);
 
+                Map<String, Set<String>> basisUnits = new LinkedHashMap<>();
+                for (var pt : rows) {
+                    String basis = Objects.toString(pt.get("basis"), "site");
+                    basisUnits.computeIfAbsent(basis, k -> new LinkedHashSet<>()).add(Objects.toString(pt.get("unit"), ""));
+                }
+
                 Map<String, List<Map<String, Object>>> byBasis = new LinkedHashMap<>();
                 for (var pt : rows) {
                     String basis = Objects.toString(pt.remove("basis"), "site");
-                    byBasis.computeIfAbsent(basis, k -> new ArrayList<>()).add(pt);
+                    String ptUnit = Objects.toString(pt.get("unit"), "");
+                    String groupKey = basisUnits.getOrDefault(basis, Set.of()).size() > 1 ? basis + "|" + ptUnit : basis;
+                    byBasis.computeIfAbsent(groupKey, k -> new ArrayList<>()).add(pt);
                 }
                 if (byBasis.isEmpty()) {
                     byBasis.put("site", List.of());
                 }
 
                 for (var entry : byBasis.entrySet()) {
+                    String rawKey = entry.getKey();
+                    int sep = rawKey.indexOf('|');
+                    String basis = sep >= 0 ? rawKey.substring(0, sep) : rawKey;
+                    String groupUnit = !entry.getValue().isEmpty()
+                        ? Objects.toString(entry.getValue().get(0).get("unit"), "")
+                        : (sep >= 0 ? rawKey.substring(sep + 1) : "");
                     var s = new LinkedHashMap<String, Object>();
                     s.put("itemId", id);
                     s.put("category", cat);
@@ -638,8 +661,9 @@ public class WebsiteMarket {
                     s.put("memory", item.get("memory"));
                     s.put("metric", metric);
                     s.put("metricLabel", "monthly8".equals(metric) ? "八卡包月" : "hourly".equals(metric) ? "单卡小时" : "挂牌报价");
-                    s.put("basis", entry.getKey());
-                    String unit = "monthly8".equals(metric) ? "元/8卡·月" : "hourly".equals(metric) ? "元/卡·时" : Objects.toString(item.get("priceUnit"), "元");
+                    s.put("basis", basis);
+                    String defaultUnit = "monthly8".equals(metric) ? "元/8卡·月" : "hourly".equals(metric) ? "元/卡·时" : Objects.toString(item.get("priceUnit"), "元");
+                    String unit = groupUnit.isEmpty() ? defaultUnit : groupUnit;
                     s.put("unit", unit);
                     var currentQuote = new LinkedHashMap<String, Object>();
                     if ("hourly".equals(metric)) {
@@ -651,7 +675,7 @@ public class WebsiteMarket {
                         currentQuote.put("price", item.get("price"));
                         currentQuote.put("minPrice", item.get("minPrice"));
                         currentQuote.put("maxPrice", item.get("maxPrice"));
-                        currentQuote.put("unit", unit);
+                        currentQuote.put("unit", defaultUnit);
                     }
                     currentQuote.put("priceDate", item.get("priceDate"));
                     s.put("currentQuote", currentQuote);
@@ -794,6 +818,7 @@ public class WebsiteMarket {
         seedV1();
         seedV2();
         seedV3();
+        seedV4();
     }
 
     private void seedV1() {
@@ -907,6 +932,32 @@ public class WebsiteMarket {
             }
         }
         db.update("INSERT INTO site_metadata(name,content_value) VALUES('gpu-market-v3','complete')");
+    }
+
+    private void seedV4() {
+        var metaRows = db.queryForList("SELECT content_value FROM site_metadata WHERE name='gpu-market-v4' FOR UPDATE", String.class);
+        if (!metaRows.isEmpty()) return;
+        Map<String, Map.Entry<String, String>> staleNotes = Map.of(
+            "gpu-5090", Map.entry(
+                "八卡整机月租参考 ¥16,500（近期参考约 1.6w/月），支持 1–8 卡灵活租赁，实际价格请询价。",
+                "支持 1–8 卡灵活租赁，实时报价与档期请以页面试算及顾问确认为准。"
+            ),
+            "gpu-pro6000d", Map.entry(
+                "八卡整机月租基准 ¥40,000（近期参考约 3.5w/月起），具体档期与报价请咨询确认。",
+                "支持按项目档期整机或分卡租赁，具体档期与成交价请咨询确认。"
+            )
+        );
+        for (var entry : staleNotes.entrySet()) {
+            var rows = db.queryForList("SELECT payload FROM site_content WHERE id=? AND kind='market' FOR UPDATE", entry.getKey());
+            if (!rows.isEmpty()) {
+                var payload = parse(Objects.toString(rows.get(0).get("payload"), "{}"));
+                if (Objects.equals(entry.getValue().getKey(), payload.get("rentalNote"))) {
+                    payload.put("rentalNote", entry.getValue().getValue());
+                    db.update("UPDATE site_content SET payload=? WHERE id=? AND kind='market'", encode(payload), entry.getKey());
+                }
+            }
+        }
+        db.update("INSERT INTO site_metadata(name,content_value) VALUES('gpu-market-v4','complete')");
     }
 
     private void seedHistoryIfAbsent(String itemId, String category, String metric, String basis, String date,

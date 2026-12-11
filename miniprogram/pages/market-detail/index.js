@@ -39,12 +39,16 @@ function buildSpecRows(item) {
     { label: '所属分类', value: CAT_NAMES[item.category] || '硬件产品' },
     { label: '品牌 / 平台', value: item.brand || '—' }
   ];
+  const specs = item.specs || {};
+  const hasCapOrVram = Boolean((specs.capacity !== undefined && String(specs.capacity).trim() !== '') || (specs.vram !== undefined && String(specs.vram).trim() !== ''));
   if (item.series) rows.push({ label: '产品系列', value: item.series });
-  if (item.memory) rows.push({ label: '显存容量', value: item.memory + ' GB' });
+  if (item.memory && !(item.category !== 'server' && hasCapOrVram)) {
+    const capLabel = item.category === 'memory' ? '单条容量' : item.category === 'server' ? '单卡显存' : '显存容量';
+    rows.push({ label: capLabel, value: item.memory + ' GB' });
+  }
   if (item.stockQty != null) rows.push({ label: '当前库存', value: item.stockQty + ' ' + (item.stockUnit || '台') });
   if (item.priceDate) rows.push({ label: '报价日期', value: item.priceDate });
 
-  const specs = item.specs || {};
   Object.keys(SPEC_LABELS).forEach((key) => {
     if (specs[key] !== undefined && specs[key] !== null && String(specs[key]).trim() !== '') {
       rows.push({ label: SPEC_LABELS[key], value: String(specs[key]) });
@@ -90,7 +94,8 @@ Page({
   onLoad(options) {
     const query = options || {};
     this.gpuId = decodeURIComponent(query.id || '');
-    const cards = Math.max(1, Math.min(8, Number(query.cards || 8)));
+    const rawCards = Number(query.cards);
+    const cards = Number.isInteger(rawCards) && rawCards >= 1 && rawCards <= 8 ? rawCards : 8;
     const billing = modes.some(m => m.id === query.billing) ? query.billing : 'monthly';
     this.setData({ cards, billing });
     this.load();
@@ -161,7 +166,7 @@ Page({
         pricePrefix: '¥',
         priceMain: money(q.total),
         priceUnit: isTraffic ? '约 ' + this.data.trafficGB + ' GB' : '/ ' + (mode.unit || q.unit),
-        priceNote: item.rentalNote || unitLine,
+        priceNote: item.rentalNote ? (unitLine + ' · ' + item.rentalNote) : unitLine,
         estimateTitle: isTraffic ? '流量预估费用' : this.data.cards + ' 卡' + mode.label + '总计',
         estimateValue: '¥' + money(q.total),
         estimateSub: unitLine
@@ -301,7 +306,7 @@ Page({
     if (item.priceMode === 'fixed' && item.price != null) {
       priceLine = '¥' + money(item.price) + ' / ' + unitText + '（参考总价 ¥' + money(Number(item.price) * qty) + '）';
     } else if (item.priceMode === 'range' && item.minPrice != null && item.maxPrice != null) {
-      priceLine = '¥' + money(item.minPrice) + ' – ¥' + money(item.maxPrice) + ' / ' + unitText;
+      priceLine = '¥' + money(item.minPrice) + '–¥' + money(item.maxPrice) + ' / ' + unitText + '（参考总价区间 ¥' + money(Number(item.minPrice) * qty) + '–¥' + money(Number(item.maxPrice) * qty) + '）';
     }
 
     const lines = [

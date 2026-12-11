@@ -26,16 +26,16 @@ public class WebsitePages {
         for(var entry:schema.entrySet())if(EDITABLE_PAGES.contains(entry.getKey()))result.put(entry.getKey(),entry.getValue());
         return result;
     }
-    public Map<String,Object> all(){Map<String,Object> pages=new LinkedHashMap<>();for(String key:schema.keySet())pages.put(key,get(key));return pages;}
-    public Map<String,Object> get(String key) {
+    @Transactional(readOnly=true) public Map<String,Object> all(){Map<String,Object> pages=new LinkedHashMap<>();for(String key:schema.keySet())pages.put(key,get(key));return pages;}
+    @Transactional(readOnly=true) public Map<String,Object> get(String key) {
         if(!schema.containsKey(key))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"页面不存在");
         var rows=db.queryForList("SELECT payload,version FROM site_page WHERE id=?",key);
         if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"页面尚未初始化");
         try {var result=new LinkedHashMap<String,Object>(defaults.get(key));result.putAll(json.readValue(rows.get(0).get("payload").toString(),new TypeReference<LinkedHashMap<String,Object>>(){}));result.put("version",rows.get(0).get("version"));return result;}
         catch(Exception e){throw new IllegalStateException(e);}
     }
-    public Map<String,Object> adminGet(String key){requireEditable(key);return get(key);}
-    public Map<String,Object> adminSave(String key,Map<String,Object> value) throws Exception{requireEditable(key);return save(key,value);}
+    @Transactional(readOnly=true) public Map<String,Object> adminGet(String key){requireEditable(key);return get(key);}
+    @Transactional public Map<String,Object> adminSave(String key,Map<String,Object> value) throws Exception{return save(key,value);}
     private void requireEditable(String key){
         if(!schema.containsKey(key)||!EDITABLE_PAGES.contains(key))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"页面不存在");
     }
@@ -56,10 +56,18 @@ public class WebsitePages {
                 if(!(raw instanceof List<?> rows)||rows.size()>50)throw bad("列表最多50项，请检查内容格式");
                 var result=new ArrayList<Map<String,Object>>();
                 for(var row:(List<?>)raw) {if(!(row instanceof Map<?,?>))throw bad("列表内容格式不正确");result.add(validate((List<Map<String,Object>>)field.get("fields"),(Map<String,Object>)row));}
+                if("solutionGroups".equals(key)) {
+                    var seenKeys=new HashSet<String>();
+                    for(var item:result) {
+                        String gKey=Objects.toString(item.get("key"),"");
+                        if(!gKey.matches("[a-z0-9-]{1,40}"))throw bad("业务方向入口标识仅允许小写字母、数字和短横线");
+                        if(!seenKeys.add(gKey))throw bad("业务方向入口标识不能重复："+gKey);
+                    }
+                }
                 clean.put(key,result);
             } else {
                 if(!(raw instanceof String)||raw.toString().length()>8000||Boolean.TRUE.equals(field.get("required"))&&raw.toString().isBlank())throw bad("请检查页面必填内容和字段长度");
-                String text=raw.toString().trim();if(type.equals("image"))text=WebsiteMedia.safeImage(text);if(type.equals("link"))text=WebsiteMedia.safeLink(text);
+                String text=raw.toString().trim();if(type.equals("image"))text=WebsiteMedia.safeImage(text);if(type.equals("link")){text=WebsiteMedia.safeLink(text);if(("taobaoUrl".equals(key)||"douyinUrl".equals(key))&&!text.isBlank()){var uri=java.net.URI.create(text);if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getHost()==null||uri.getHost().isBlank()||uri.getUserInfo()!=null)throw bad("线上平台链接需使用 https:// 开头的完整网址");}}
                 clean.put(key,text);
             }
         }
@@ -76,7 +84,8 @@ public class WebsitePages {
         var clean=validate(editableFields(key),value);
         var merged=new LinkedHashMap<String,Object>(json.readValue(rows.get(0).get("payload").toString(),new TypeReference<LinkedHashMap<String,Object>>(){}));
         merged.putAll(clean);
-        db.update("UPDATE site_page SET payload=?,version=version+1 WHERE id=?",json.writeValueAsString(merged),key);
+        int updated=db.update("UPDATE site_page SET payload=?,version=version+1 WHERE id=? AND version=?",json.writeValueAsString(merged),key,current);
+        if(updated==0)throw new ResponseStatusException(HttpStatus.CONFLICT,"页面已被其他页面修改，请刷新后重新编辑");
         merged.put("version",current+1);return merged;
     }
     @Transactional public void seed() throws Exception {

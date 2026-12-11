@@ -64,6 +64,7 @@ Page({
   },
 
   bindInput(event) {
+    this._requestId = '';
     const field = event.currentTarget.dataset.field;
     const update = {};
     update['form.' + field] = event.detail.value;
@@ -72,6 +73,7 @@ Page({
   },
 
   changeIntent(event) {
+    this._requestId = '';
     const index = Number(event.detail.value);
     this.setData({
       intentIndex: index,
@@ -104,6 +106,9 @@ Page({
       this.setData({ formError: message });
       return;
     }
+    if (!this._requestId) {
+      this._requestId = 'mp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    }
     const form = this.data.form;
     const payload = {
       name: String(form.name).trim(),
@@ -111,11 +116,17 @@ Page({
       company: String(form.company).trim(),
       intent: form.intent || '业务咨询',
       message: String(form.message).trim(),
-      consent: true
+      consent: true,
+      clientRequestId: this._requestId
     };
     this.setData({ submitting: true, formError: '' });
-    api.submitInquiry(payload).then(() => {
-      this.setData({ submitting: false, submitted: true });
+    api.submitInquiry(payload).then((res) => {
+      this._requestId = '';
+      this.setData({
+        submitting: false,
+        submitted: true,
+        receiptId: (res && res.id) || ''
+      });
       wx.pageScrollTo({ scrollTop: 0, duration: 250 });
     }).catch((error) => {
       this.setData({ submitting: false, formError: error.message || '提交失败，请稍后重试。' });

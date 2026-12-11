@@ -59,6 +59,11 @@ SQL
     log "初始数据导入完成"
   else
     log "检测到已有数据（${TABLES} 张表），跳过初始化"
+    HAS_HISTORY="$(mysql --socket="$SOCKET" -uroot -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}' AND table_name='site_market_price_history'")"
+    if [ "${HAS_HISTORY:-0}" -eq 0 ] && [ -f /opt/xgsz/upgrades/20261207-market-catalog-history.sql ]; then
+      log "补充缺失表 site_market_price_history"
+      mysql --socket="$SOCKET" -uroot --default-character-set=utf8mb4 "$DB_NAME" < /opt/xgsz/upgrades/20261207-market-catalog-history.sql
+    fi
   fi
 
   export XGSZ_DATABASE_URL="jdbc:mysql://127.0.0.1:3306/${DB_NAME}?connectionTimeZone=Asia/Shanghai&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false"

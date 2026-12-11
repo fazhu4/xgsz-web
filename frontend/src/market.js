@@ -327,6 +327,7 @@ function summaryText(item = selectedItem()) {
     ].join('\n');
   }
   const unitText = String(item.priceUnit || '元').replace(/^元\//, '');
+  const qtyUnit = unitText || item.stockUnit || '台';
   let priceLine = '暂无公开报价（需询价确认）';
   if (item.priceMode === 'fixed' && item.price != null) {
     priceLine = `¥${money(item.price)} / ${unitText}（参考总价 ¥${money(Number(item.price) * state.saleQty)}）`;
@@ -337,7 +338,7 @@ function summaryText(item = selectedItem()) {
     `【${currentCategoryObj().name}采购咨询】`,
     `商品名称：${item.name}`,
     `品牌/平台：${item.brand}`,
-    `拟采数量：${state.saleQty} ${item.stockUnit || '台'}${item.category === 'server' && state.customCooling ? '（定制需求：双卡/四卡水冷或液冷）' : ''}`,
+    `拟采数量：${state.saleQty} ${qtyUnit}${item.category === 'server' && state.customCooling ? '（定制需求：双卡/四卡水冷或液冷）' : ''}`,
     `参考报价：${priceLine}`,
     `配置说明：${item.use || '以双方沟通确认为准'}`
   ].join('\n');
@@ -458,6 +459,7 @@ function updateSummary(root, usageChanged = false) {
   const isFixed = item.priceMode === 'fixed' && item.price != null;
   const isRange = item.priceMode === 'range' && item.minPrice != null && item.maxPrice != null;
   const unquoted = !isFixed && !isRange;
+  const qtyUnit = unitText || unit;
   const totalYuan = isFixed ? Number(item.price) * state.saleQty : null;
   const totalMin = isRange ? Number(item.minPrice) * state.saleQty : null;
   const totalMax = isRange ? Number(item.maxPrice) * state.saleQty : null;
@@ -472,18 +474,18 @@ function updateSummary(root, usageChanged = false) {
       ? `<span class="dock-est-label">参考合计</span><div class="dock-est-val"><span>¥</span><strong>${formatDisplayYuan(totalMin)}–${formatDisplayYuan(totalMax)}</strong></div>`
       : `<span class="dock-est-label">参考报价</span><div class="dock-est-val is-unquoted"><strong>待询价</strong></div>`;
 
-  root.querySelector('#market-mobile-selection').innerHTML = `<div class="dock-tile" aria-hidden="true">${item.memory ? `${item.memory}G` : html(item.series || '硬件')}</div><div><span class="dock-meta">${html(item.brand)} · 拟采 ${state.saleQty} ${html(unit)}${item.category === 'server' && state.customCooling ? ' · 含水冷定制' : ''}</span><strong>${html(item.name)}</strong></div>`;
+  root.querySelector('#market-mobile-selection').innerHTML = `<div class="dock-tile" aria-hidden="true">${item.memory ? `${item.memory}G` : html(item.series || '硬件')}</div><div><span class="dock-meta">${html(item.brand)} · 拟采 ${state.saleQty} ${html(qtyUnit)}${item.category === 'server' && state.customCooling ? ' · 含水冷定制' : ''}</span><strong>${html(item.name)}</strong></div>`;
   root.querySelector('#market-selected').innerHTML = `<div class="market-selected-gpu"><div class="market-selected-tile" aria-hidden="true"><b>${item.memory ? `${item.memory}G` : html(item.series || '硬件')}</b><span>${html(unit)}</span></div><div><small>${html(item.brand)}</small><h3>${html(item.name)}</h3><span>${item.stockQty != null ? `当前参考库存：${item.stockQty} ${html(unit)}` : '数量与货期请询价'}</span></div></div>`;
   if (!usageChanged) {
     controlsHost.innerHTML = `<div class="market-sale-controls">
-      <label class="market-usage-label" for="market-sale-qty">拟采购数量 <span>${html(unit)}</span></label>
+      <label class="market-usage-label" for="market-sale-qty">拟采购数量 <span>${html(qtyUnit)}</span></label>
       <input id="market-sale-qty" type="number" min="1" max="10000" step="1" value="${state.saleQty}">
       ${item.category === 'server' ? `<label class="market-check-custom"><input id="market-custom-cooling" type="checkbox" ${state.customCooling ? 'checked' : ''}>需要定制双卡 / 四卡（水冷 / 液冷）</label>` : ''}
     </div>`;
   }
   root.querySelector('#market-usage').innerHTML = '';
   root.querySelector('#market-estimate').innerHTML = dockEstHtml;
-  breakdownHost.innerHTML = `<div class="market-calculation"><span>参考单价</span><b>${unitPriceHtml}</b></div><div class="market-calculation"><span>拟采数量</span><b>${state.saleQty} ${html(unit)}</b></div>`;
+  breakdownHost.innerHTML = `<div class="market-calculation"><span>参考单价</span><b>${unitPriceHtml}</b></div><div class="market-calculation"><span>拟采数量</span><b>${state.saleQty} ${html(qtyUnit)}</b></div>`;
   syncDrawerState(root);
 }
 
@@ -634,11 +636,14 @@ function renderTrendPanel(root) {
   const current = series[idx];
   const catName = categories.find(c => c.key === current.category)?.name || current.category;
   const cq = current.currentQuote || {};
+  const cqUnit = cq.unit || current.unit;
   const quoteStr = cq.price != null
-    ? `当前挂牌 ¥${money(cq.price)} ${current.unit}`
+    ? `当前挂牌 ¥${money(cq.price)} ${cqUnit}`
     : (cq.priceMode === 'range' && cq.minPrice != null && cq.maxPrice != null)
-      ? `当前参考区间 ¥${money(cq.minPrice)}–${money(cq.maxPrice)} ${current.unit}`
+      ? `当前参考区间 ¥${money(cq.minPrice)}–${money(cq.maxPrice)} ${cqUnit}`
       : '当前暂无公开报价';
+  const multiUnits = new Set(series.map(s => `${s.itemId}|${s.metric}`)).size < series.length;
+  const tabName = s => multiUnits && s.unit ? `${seriesDisplayName(s)} (${s.unit})` : seriesDisplayName(s);
 
   host.innerHTML = `<section class="market-trend-card" aria-label="型号价格走势">
     <div class="trend-head">
@@ -650,7 +655,7 @@ function renderTrendPanel(root) {
     </div>
     <div class="trend-series-tabs" role="tablist" aria-label="选择走势型号">${series.map((s, i) => {
       const cName = categories.find(c => c.key === s.category)?.name || s.category;
-      return `<button type="button" role="tab" aria-selected="${i === idx}" data-trend-series="${i}">${html(seriesDisplayName(s))} <small>${html(cName)}</small></button>`;
+      return `<button type="button" role="tab" aria-selected="${i === idx}" data-trend-series="${i}">${html(tabName(s))} <small>${html(cName)}</small></button>`;
     }).join('')}</div>
     ${buildSvgChart(series, idx, activePoint, false)}
   </section>`;
@@ -717,11 +722,13 @@ async function openDetailDialog(item, { showDialog, showInquiry }) {
         ? `¥${money(item.minPrice)}–${money(item.maxPrice)}<small> / ${html(unitText)}</small>`
         : '暂无报价（可询价）';
     priceBar = `<div class="market-detail-price-bar"><div><span>${html(currentCategoryObj().name)}参考挂牌价</span><strong>${priceDisplay}</strong></div><span class="market-detail-date">${item.stockQty != null ? `参考库存 ${item.stockQty} ${html(item.stockUnit || '台')} · ` : ''}${html(item.priceDate || '')}</span></div>`;
+    const hasCapOrVram = Boolean((item.specs && (item.specs.capacity || item.specs.vram)));
+    const capLabel = item.category === 'memory' ? '单条容量' : item.category === 'server' ? '单卡显存' : '显存 / 容量';
     specRows = [
       ['商品分类', currentCategoryObj().name],
       ['品牌 / 平台', item.brand],
       ['型号规格', item.model || item.name],
-      ...(item.memory ? [['显存 / 容量', `${item.memory} G`]] : []),
+      ...(item.memory && !(item.category !== 'server' && hasCapOrVram) ? [[capLabel, `${item.memory} GB`]] : []),
       ...(item.stockQty != null ? [['参考库存', `${item.stockQty} ${item.stockUnit || '台'}`]] : [['参考库存', '请询价确认']]),
       ...Object.entries(item.specs || {}).map(([k, v]) => [SPEC_LABELS[k] || k, v])
     ];
@@ -748,7 +755,8 @@ async function openDetailDialog(item, { showDialog, showInquiry }) {
     const draw = () => {
       if (seq !== modalTrendSeq || !box.isConnected) return;
       const cur = s[activeS] || s[0];
-      box.innerHTML = `<div class="modal-trend-head"><h4>价格走势（${html(cur.metricLabel || '')} · ${html(cur.unit)}）</h4>${s.length > 1 ? `<div class="modal-trend-tabs">${s.map((x, i) => `<button type="button" data-ms="${i}" aria-pressed="${i === activeS}">${html(x.metricLabel)}</button>`).join('')}</div>` : ''}</div>${buildSvgChart(s, activeS, activeP, true)}`;
+      const multiUnits = new Set(s.map(x => `${x.itemId}|${x.metric}`)).size < s.length;
+      box.innerHTML = `<div class="modal-trend-head"><h4>价格走势（${html(cur.metricLabel || '')} · ${html(cur.unit)}）</h4>${s.length > 1 ? `<div class="modal-trend-tabs">${s.map((x, i) => `<button type="button" data-ms="${i}" aria-pressed="${i === activeS}">${html(multiUnits && x.unit ? `${x.metricLabel} (${x.unit})` : x.metricLabel)}</button>`).join('')}</div>` : ''}</div>${buildSvgChart(s, activeS, activeP, true)}`;
       box.querySelectorAll('[data-ms]').forEach(b => b.addEventListener('click', () => { activeS = Number(b.dataset.ms); activeP = -1; draw(); }));
       box.querySelectorAll('[data-trend-pt]').forEach(g => g.addEventListener('click', () => { activeP = Number(g.dataset.trendPt); draw(); }));
     };

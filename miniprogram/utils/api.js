@@ -1,7 +1,16 @@
 const config = require('../config');
 
+const CONTENT_TTL_MS = 30000;
 let contentCache = null;
+let contentLoadedAt = 0;
 let sessionCookie = '';
+
+function releaseDomainInvalid() {
+  return config.envVersion === 'release' && (
+    String(config.baseUrl || '').indexOf('https://') !== 0 ||
+    String(config.baseUrl || '').indexOf('example.com') >= 0
+  );
+}
 
 function captureCookie(response) {
   const list = Array.isArray(response.cookies) && response.cookies.length
@@ -16,6 +25,9 @@ function captureCookie(response) {
 }
 
 function request(path, options) {
+  if (releaseDomainInvalid()) {
+    return Promise.reject(new Error('正式版尚未配置合法 HTTPS 域名，无法发起网络请求。'));
+  }
   const settings = options || {};
   const headers = Object.assign({ 'content-type': 'application/json' }, settings.header || {});
   if (sessionCookie && !headers.Cookie) headers.Cookie = sessionCookie;
@@ -45,10 +57,15 @@ function request(path, options) {
   });
 }
 
+function isContentStale() {
+  return !contentCache || (Date.now() - contentLoadedAt >= CONTENT_TTL_MS);
+}
+
 function getContent(force) {
-  if (contentCache && !force) return Promise.resolve(contentCache);
+  if (contentCache && !force && !isContentStale()) return Promise.resolve(contentCache);
   return request('/api/public/content').then((data) => {
     contentCache = data;
+    contentLoadedAt = Date.now();
     return data;
   });
 }
@@ -63,6 +80,7 @@ function getPriceHistory(params) {
 
 function clearContent() {
   contentCache = null;
+  contentLoadedAt = 0;
 }
 
 function getSession() {
@@ -99,6 +117,7 @@ function assetUrl(path) {
 module.exports = {
   request,
   getContent,
+  isContentStale,
   getPriceHistory,
   clearContent,
   getSession,

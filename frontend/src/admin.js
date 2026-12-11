@@ -10,8 +10,19 @@ let categories=[];
 import { getContent, loadContent, loadInquiries, loadSystem, saveRecord, deleteRecord, saveSettings, updateInquiry, getInquiries, api, sessionState, html as esc } from './content-store.js';
 
 const root = document.querySelector('#admin');
-const cms=new CmsAdmin({modal,closeModal,notify,refresh:async()=>{await route();}});
-const marketAdmin=new MarketAdmin({modal,closeModal,notify,refresh:async()=>{await route();}});
+async function refreshCurrent() {
+  try {
+    await refresh();
+    if (cms.defs && cms.accepts(section)) await cms.load(section);
+    shell();
+    return true;
+  } catch {
+    return false;
+  }
+}
+const cms=new CmsAdmin({modal,closeModal,notify,refresh:refreshAfterMutation});
+const marketAdmin=new MarketAdmin({modal,closeModal,notify,refresh:refreshAfterMutation});
+async function refreshAfterMutation() { return refreshCurrent(); }
 const shapes = {
   grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   box:'<path d="m12 3 9 5-9 5-9-5zM3 8v9l9 5 9-5V8M12 13v9"/>', shield:'<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6"/>', chat:'<path d="M21 11a9 9 0 0 1-9 9H3l1-5a9 9 0 1 1 17-4ZM8 10h8M8 14h5"/>', settings:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/>', arrow:'<path d="M5 12h14m-5-5 5 5-5 5"/>', up:'<path d="M7 17 17 7M7 7h10v10"/>', plus:'<path d="M12 5v14M5 12h14"/>', file:'<path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h8"/>', search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>', check:'<path d="m5 12 4 4L19 6"/>', close:'<path d="m6 6 12 12M6 18 18 6"/>'
@@ -72,8 +83,23 @@ function edit(id) {
 function download(data, filename) { const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000); }
 async function refresh() { content = await loadContent(true); categories=(content.categories||[]).filter(c=>c.enabled!==false).map(c=>({...c,id:c.key}));await loadInquiries(); }
 async function handleError(error, form) {
-  if(error.status === 401 && form?.id !== 'login-form') { authenticatedUser=''; closeModal(); await route(); return; }
-  if(form?.querySelector('.form-error')) form.querySelector('.form-error').textContent=error.message;
+  const errNode = form?.querySelector('.form-error');
+  if(error.status === 401 && form?.id !== 'login-form') {
+    if (form && errNode) {
+      errNode.innerHTML = '登录状态已过期，当前输入仍保留。<a href="#/overview" target="_blank" rel="noopener">新窗口登录后再点保存 ↗</a>';
+      errNode.focus?.();
+      return;
+    }
+    authenticatedUser=''; closeModal(); await route(); return;
+  }
+  if(errNode) {
+    if (error.status === 409 && form?.id === 'settings-form') {
+      errNode.innerHTML = `${esc(error.message)} <button type="button" class="link-button" data-retry>加载最新设置</button>`;
+    } else {
+      errNode.textContent=error.message;
+    }
+    errNode.focus?.();
+  }
   else notify(error.message);
 }
 function leadModal(id) {
@@ -88,9 +114,9 @@ document.addEventListener('click',async event=>{
   if(b.dataset.lead)leadModal(b.dataset.lead);
   if(b.dataset.delete){const x=content[section].find(x=>x.id===b.dataset.delete);if(!x)return;modal('删除这项内容？',`<div class="modal-body"><p>「${esc(x.name)}」将从内容库删除，并停止在官网展示。</p><p class="form-error" role="alert"></p></div><div class="modal-footer"><button class="secondary" data-close>取消</button><button class="danger" data-confirm-delete="${esc(x.id)}">确认删除</button></div>`);}
   try {
-    if(b.dataset.toggle){b.disabled=true;const x=content[section].find(x=>x.id===b.dataset.toggle);await saveRecord(section,{...x,published:x.published===false});content=getContent();shell();notify('展示状态已更新。');}
-    if(b.dataset.confirmDelete){b.disabled=true;const x=content[section].find(x=>x.id===b.dataset.confirmDelete);await deleteRecord(section,x);content=getContent();closeModal();shell();notify('内容已删除。');}
-    if(b.dataset.done){b.disabled=true;const x=getInquiries().find(x=>x.id===b.dataset.done);await updateInquiry(x.id,x.status==='done'?'pending':'done');closeModal();shell();notify('咨询处理状态已更新。');}
+    if(b.dataset.toggle){b.disabled=true;const x=content[section].find(x=>x.id===b.dataset.toggle);await saveRecord(section,{...x,published:x.published===false});const ok=await refreshCurrent();if(!ok){content=getContent();shell();}notify(ok?'展示状态已更新。':'状态已更新，但刷新列表失败，请刷新页面。');}
+    if(b.dataset.confirmDelete){b.disabled=true;const x=content[section].find(x=>x.id===b.dataset.confirmDelete);await deleteRecord(section,x);closeModal();const ok=await refreshCurrent();if(!ok){content=getContent();shell();}notify(ok?'内容已删除。':'内容已删除，但刷新列表失败，请刷新页面。');}
+    if(b.dataset.done){b.disabled=true;const x=getInquiries().find(x=>x.id===b.dataset.done);await updateInquiry(x.id,x.status==='done'?'pending':'done',x.status);closeModal();const ok=await refreshCurrent();if(!ok)shell();notify(ok?'咨询处理状态已更新。':'处理状态已更新，但刷新列表失败，请刷新页面。');}
     if(b.hasAttribute('data-system-refresh')){b.disabled=true;system=await loadSystem();const panel=document.querySelector('#page-content');if(panel)panel.innerHTML=body();notify('数据库状态已刷新。');}
     if(b.hasAttribute('data-logout')){await api('/auth/logout',{method:'POST'});authenticatedUser='';await route();}
     if(b.hasAttribute('data-export-leads'))download(await loadInquiries(),`${content.pages.global.name}-咨询记录.json`);
@@ -108,28 +134,51 @@ document.addEventListener('submit',async event=>{
   try {
     if(form.id==='login-form'){
       const credentials={username:data.username.trim(),password:data.password};
-      if(setupRequired){if(data.password!==data.confirm){form.querySelector('.form-error').textContent='两次输入的密码不一致。';return;}await api('/auth/setup',{method:'POST',body:JSON.stringify(credentials)});}
+      if(setupRequired){if(data.password!==data.confirm){form.querySelector('.form-error').textContent='两次输入的密码不一致。';return;}await api('/auth/setup',{method:'POST',body:JSON.stringify({...credentials,setupToken:String(data.setupToken||'').trim()})});}
       await api('/auth/login',{method:'POST',body:JSON.stringify(credentials)});await route();return;
     }
-    if(form.id==='settings-form'){const saved=await saveSettings({...content.settings,...data});if(form.elements.wecomQr)form.elements.wecomQr.value=saved.wecomQr||'';content=getContent();notify('联系信息已保存。');return;}
+    if(form.id==='settings-form'){const saved=await saveSettings({...content.settings,...data});if(form.elements.wecomQr)form.elements.wecomQr.value=saved.wecomQr||'';content=getContent();const errNode=form.querySelector('.form-error');if(errNode)errNode.textContent='';notify('联系信息已保存。');return;}
     if(!data.name.trim()||!data.desc.trim()){form.querySelector('.form-error').textContent='名称与简介不能为空。';return;}
     const id=form.dataset.id;const old=content[section].find(x=>x.id===id)||{};
     const item={...old,name:data.name.trim(),desc:data.desc.trim(),published:data.published==='on',version:Number(form.dataset.version),en:data.en||''};
     if(section==='products')Object.assign(item,{category:data.category,tag:data.tag.trim(),features:data.features.split('\n').map(x=>x.trim()).filter(Boolean),uses:data.uses.trim(),coverImage:data.coverImage||'',detailImages:data.detailImages.split('\n').map(x=>x.trim()).filter(Boolean),brand:data.brand||'',salePrice:Number(data.salePrice),costPrice:Number(data.costPrice),stockQuantity:Number(data.stockQuantity)});
     else Object.assign(item,{items:data.items.split('\n').map(x=>x.trim()).filter(Boolean),note:data.note.trim(),icon:data.icon||'shield'});
-    await saveRecord(section,item,!id);content=getContent();closeModal();shell();notify('内容已保存，官网将显示最新版本。');
+    await saveRecord(section,item,!id);closeModal();const ok=await refreshCurrent();if(!ok){content=getContent();shell();}notify(ok?'内容已保存，官网将显示最新版本。':'内容已保存，但刷新列表失败，请刷新页面。');
   }catch(error){await handleError(error,form);}finally{if(['settings-form','edit-form'].includes(form.id)&&form.isConnected){delete form.dataset.saving;form.querySelectorAll('input,textarea,select,button').forEach(control=>control.disabled=false);}if(b.isConnected){b.disabled=false;b.textContent=original;}}
 });
 function loginView(state){
   document.title=`${content.pages.global.name}管理后台`;
   setupRequired=state.setupRequired;
-  root.innerHTML=`<main class="login-layout"><section class="login-brand"><a href="/" class="admin-brand">${content.pages.global.logo?`<img src="${esc(content.pages.global.logo)}" alt="">`:''}<span>${esc(content.pages.global.name)}<small>官网内容管理</small></span></a><div><span class="login-rule"></span><h1>${esc(content.pages.global.name)}<br>网站内容管理</h1><p>管理产品与服务，让客户找到合适的算力方案。</p></div><small>产品 · 服务 · 业务咨询</small></section><section class="login-surface"><a href="/" class="login-back">返回官网</a><div class="login-card"><span class="login-label">${esc(content.pages.global.name)}管理后台</span><h2>${setupRequired?'创建管理员账号':'欢迎回来'}</h2><p>${setupRequired?'首次使用，请设置专属管理员账号。创建后，此入口将关闭。':'登录后管理产品、服务与客户咨询。'}</p><form id="login-form"><label class="field">管理员账号<input name="username" required pattern="[a-zA-Z0-9_\\x2d]{3,40}" autocomplete="username" placeholder="3至40位字母、数字、下划线或短横线"></label><label class="field">密码<input name="password" required type="password" ${setupRequired?'minlength="12"':''} maxlength="64" autocomplete="${setupRequired?'new-password':'current-password'}" placeholder="${setupRequired?'至少12位字符':'请输入密码'}"></label>${setupRequired?'<label class="field">确认密码<input name="confirm" required type="password" minlength="12" maxlength="64" autocomplete="new-password"></label>':''}<p class="form-error" role="alert"></p><button type="submit" class="primary">${setupRequired?'创建账号并进入后台':'登录后台'}</button></form><small>账号登录使用服务器会话，密码以加密摘要存储。</small></div><p class="login-copyright">© ${new Date().getFullYear()} ${esc(content.pages.global.name)}</p></section></main><div id="toast" role="status"></div>`;
+  const setupNotice = state.setupBlocked
+    ? '<p class="form-error" role="alert">当前数据库尚未创建管理员账号，且未配置一次性初始化口令。请先在服务端环境变量设置 XGSZ_SETUP_TOKEN 并重启服务，然后刷新此页完成初始化。</p>'
+    : '<p class="form-error" role="alert"></p>';
+  root.innerHTML=`<main class="login-layout"><section class="login-brand"><a href="/" class="admin-brand">${content.pages.global.logo?`<img src="${esc(content.pages.global.logo)}" alt="">`:''}<span>${esc(content.pages.global.name)}<small>官网内容管理</small></span></a><div><span class="login-rule"></span><h1>${esc(content.pages.global.name)}<br>网站内容管理</h1><p>管理产品与服务，让客户找到合适的算力方案。</p></div><small>产品 · 服务 · 业务咨询</small></section><section class="login-surface"><a href="/" class="login-back">返回官网</a><div class="login-card"><span class="login-label">${esc(content.pages.global.name)}管理后台</span><h2>${setupRequired?'创建管理员账号':'欢迎回来'}</h2><p>${setupRequired?'首次使用，请设置专属管理员账号并输入初始化口令。创建后，此入口将关闭。':'登录后管理产品、服务与客户咨询。'}</p><form id="login-form"><label class="field">管理员账号<input name="username" required pattern="[a-zA-Z0-9_\\x2d]{3,40}" autocomplete="username" placeholder="3至40位字母、数字、下划线或短横线"></label><label class="field">密码<input name="password" required type="password" ${setupRequired?'minlength="12"':''} maxlength="64" autocomplete="${setupRequired?'new-password':'current-password'}" placeholder="${setupRequired?'至少12位字符':'请输入密码'}"></label>${setupRequired?'<label class="field">确认密码<input name="confirm" required type="password" minlength="12" maxlength="64" autocomplete="new-password"></label><label class="field">初始化口令<input name="setupToken" required maxlength="200" autocomplete="one-time-code" placeholder="请输入环境变量配置的一次性初始化口令"></label>':''}${setupNotice}<button type="submit" class="primary">${setupRequired?'创建账号并进入后台':'登录后台'}</button></form><small>账号登录使用服务器会话，密码以加密摘要存储。</small></div><p class="login-copyright">© ${new Date().getFullYear()} ${esc(content.pages.global.name)}</p></section></main><div id="toast" role="status"></div>`;
 }
 let routeSequence=0;
 async function route(){
   const sequence=++routeSequence;closeModal();const requested=location.hash.slice(2);filter='';
   if(!root.children.length)root.innerHTML='<div class="admin-loading" role="status">正在连接管理后台…</div>';
-  try{const state=await sessionState();if(sequence!==routeSequence)return;if(!state.authenticated){content=await loadContent();if(sequence!==routeSequence)return;loginView(state);return;}authenticatedUser=state.username;if(!cms.defs){await cms.definitions();if(sequence!==routeSequence)return;links.splice(7,links.length-7,...cms.links());}const target=links.some(x=>x[0]===requested)?requested:'overview';await refresh();if(sequence!==routeSequence)return;if(target==='system'){system=await loadSystem();if(sequence!==routeSequence)return;}else system=null;if(cms.accepts(target)){await cms.load(target);if(sequence!==routeSequence)return;}else cms.loadSequence=(cms.loadSequence||0)+1;if(target!==section)revealNavigation(target);section=target;shell();}
+  try{
+    const state=await sessionState();if(sequence!==routeSequence)return;
+    if(!state.authenticated){
+      try{content=await loadContent();}catch{content={...getContent(),pages:{global:{name:'芯光智数',englishName:'XGSZ',logo:''}},...(getContent())};}
+      if(sequence!==routeSequence)return;loginView(state);return;
+    }
+    authenticatedUser=state.username;
+    const targetCandidate=requested||'overview';
+    if(targetCandidate==='system'){
+      try{if(!cms.defs){await cms.definitions();links.splice(7,links.length-7,...cms.links());}}catch{}
+      try{await refresh();}catch{}
+      system=await loadSystem();if(sequence!==routeSequence)return;
+      if('system'!==section)revealNavigation('system');section='system';shell();return;
+    }
+    if(!cms.defs){await cms.definitions();if(sequence!==routeSequence)return;links.splice(7,links.length-7,...cms.links());}
+    const target=links.some(x=>x[0]===requested)?requested:'overview';
+    await refresh();if(sequence!==routeSequence)return;
+    system=null;
+    if(cms.accepts(target)){await cms.load(target);if(sequence!==routeSequence)return;}else cms.loadSequence=(cms.loadSequence||0)+1;
+    if(target!==section)revealNavigation(target);section=target;shell();
+  }
   catch(error){if(sequence!==routeSequence)return;root.innerHTML=`<main class="admin-connection-error"><h1>暂时无法连接后台</h1><p role="alert">${esc(error.message)}</p><button class="primary" data-retry>重新连接</button><a href="/">返回官网</a></main><div id="toast" role="status"></div>`;}
 }
 window.addEventListener('hashchange',route);

@@ -41,7 +41,10 @@ public class WebsiteService {
         var setting=db.query("SELECT payload,version FROM site_content WHERE id='site-settings' AND kind='settings'",(rs,i)->{var x=parse(rs.getString(1)); x.put("version",rs.getLong(2));return x;});
         Map<String,Object> contacts=new LinkedHashMap<>(Map.of("phone","","email","","address","","wecomName","","wecomUrl","","wecomQr","","version",0));
         if(!setting.isEmpty())contacts.putAll(setting.get(0));
-        contacts.putAll(catalog.contacts());
+        else {
+            var activeContacts=catalog.contacts();
+            if(!activeContacts.isEmpty())contacts.putAll(activeContacts);
+        }
         String qr=Objects.toString(contacts.get("wecomQr"),"");
         if(!manager && qr.startsWith("data:image/"))contacts.put("wecomQr","/api/public/wecom-qr?v="+contacts.get("version"));
         var result=new LinkedHashMap<String,Object>();result.put("products",productList);result.put("services",serviceList);result.put("settings",contacts);result.put("pages",pages.all());
@@ -69,8 +72,16 @@ public class WebsiteService {
     @Transactional public Map<String,Object> save(String kind,String id,ContentInput input) {
         kind(kind); boolean fresh=id==null;
         Map<String,Object> data=new LinkedHashMap<>(); data.put("name",text(input.name,200,true));data.put("desc",text(input.desc,4000,true));data.put("published",!Boolean.FALSE.equals(input.published));data.put("en",text(input.en,200,false));
+        int targetCategoryId=0;
         if(kind.equals("products")) {
-            if(catalog.published("categories").stream().noneMatch(c->Objects.equals(c.get("key"),input.category)))throw bad("请选择已启用的产品分类");
+            var matchedCat=catalog.published("categories").stream().filter(c->Objects.equals(c.get("key"),input.category)).findFirst();
+            if(matchedCat.isEmpty())throw bad("请选择已启用的产品分类");
+            targetCategoryId=((Number)matchedCat.get().get("id")).intValue();
+            if(db.queryForList("SELECT version FROM site_catalog_meta WHERE kind='categories' AND record_id=? FOR UPDATE",Long.class,targetCategoryId).isEmpty()){
+                db.update("INSERT INTO site_catalog_meta(kind,record_id,payload,version) VALUES('categories',?,'{}',1)",targetCategoryId);
+            }
+            var catRows=db.queryForList("SELECT isEnabled,isDeleted FROM ProductCategories WHERE id=? FOR UPDATE",targetCategoryId);
+            if(catRows.isEmpty()||((Number)catRows.get(0).get("isEnabled")).intValue()==0||((Number)catRows.get(0).get("isDeleted")).intValue()!=0)throw bad("请选择已启用的产品分类");
             data.put("category",input.category);data.put("tag",text(input.tag,200,false));data.put("features",lines(input.features));data.put("uses",text(input.uses,500,false));
             data.put("kind",Objects.toString(Map.of("general","rack","gpu","gpu","domestic","domestic").get(input.category),"rack"));data.put("icon",Objects.toString(Map.of("general","server","gpu","chip","domestic","layers").get(input.category),"server"));
         } else { data.put("items",lines(input.items));data.put("note",text(input.note,2000,false)); data.put("icon",Set.of("activity","shield","network","tool").contains(Objects.toString(input.icon,""))?input.icon:"shield"); }
@@ -87,12 +98,12 @@ public class WebsiteService {
             Product p=fresh?new Product():products.getProductById(productId);if(p==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"产品不存在");
             p.setName((String)data.get("name"));p.setDescription((String)data.get("desc"));p.setAvailable((Boolean)data.get("published"));
             if(input.coverImage!=null)p.setCoverImage(WebsiteMedia.safeImage(text(input.coverImage,1000,false)));
-            if(input.detailImages!=null){if(input.detailImages.size()>12)throw bad("详情图片最多12张");p.setDetailImages(input.detailImages.stream().map(WebsiteMedia::safeImage).toArray(String[]::new));}else if(fresh)p.setDetailImages(new String[0]);
+            if(input.detailImages!=null){if(input.detailImages.size()>12)throw bad("详情图片最多12张");String[] imgs=input.detailImages.stream().map(x->WebsiteMedia.safeImage(text(x,1000,false))).filter(x->!x.isBlank()).toArray(String[]::new);if(stringify(imgs).length()>10000)throw bad("详情图片总长度超出限制");p.setDetailImages(imgs);}else if(fresh)p.setDetailImages(new String[0]);
             if(input.brand!=null)p.setBrand(text(input.brand,100,false));
             if(input.salePrice!=null){if(!Double.isFinite(input.salePrice)||input.salePrice<0)throw bad("销售价格无效");p.setSalePrice(input.salePrice);}
             if(input.costPrice!=null){if(!Double.isFinite(input.costPrice)||input.costPrice<0)throw bad("成本价格无效");p.setCostPrice(input.costPrice);}
             if(input.stockQuantity!=null){if(input.stockQuantity<0)throw bad("库存数量无效");p.setStockQuantity(input.stockQuantity);}
-            p.setCategoryId(((Number)catalog.list("categories").stream().filter(c->Objects.equals(c.get("key"),input.category)).findFirst().orElseThrow().get("id")).intValue());
+            p.setCategoryId(targetCategoryId);
             if(fresh){productId=products.addProduct(p); if(!p.isAvailable())products.updateProduct(p);} else products.updateProduct(p);
         }
         if(fresh) db.update("INSERT INTO site_content(id,kind,product_id,payload,version) VALUES(?,?,?,?,1)",id,kind,productId==0?null:productId,stringify(data));

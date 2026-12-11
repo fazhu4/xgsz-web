@@ -65,8 +65,11 @@ public class WebsiteCatalog {
         if(kind.equals("categories"))result.putIfAbsent("key","category-"+result.get("id"));
         return result;
     }
-    public List<Map<String,Object>> published(String kind){return list(kind).stream().filter(x->!Boolean.FALSE.equals(x.get("enabled"))&&!Boolean.FALSE.equals(x.get("enable"))).toList();}
-    public Map<String,Object> contacts(){var rows=list("basicInformation");if(rows.isEmpty())return Map.of();var row=rows.stream().min(Comparator.comparingLong(x->((Number)x.get("id")).longValue())).orElseThrow();var result=new LinkedHashMap<String,Object>();for(String key:List.of("phone","email","address"))result.put(key,Objects.toString(row.get(key),""));return result;}
+    public List<Map<String,Object>> published(String kind){
+        return list(kind).stream().filter(x->!Boolean.FALSE.equals(x.get("enabled"))&&!Boolean.FALSE.equals(x.get("enable")))
+            .peek(row->{if("basicInformation".equals(kind)){row.remove("weChatImage");row.remove("homeDescription");}}).toList();
+    }
+    public Map<String,Object> contacts(){var rows=published("basicInformation");if(rows.isEmpty())return Map.of();var row=rows.stream().min(Comparator.comparingLong(x->((Number)x.get("id")).longValue())).orElseThrow();var result=new LinkedHashMap<String,Object>();for(String key:List.of("phone","email","address"))result.put(key,Objects.toString(row.get(key),""));return result;}
     @Transactional public void syncContacts(Map<String,Object> contacts) {
         var service=beans.getBean(com.cows.service.BasicInformationService.class);
         var rows=service.getAllBasicInformation();var info=new com.cows.entity.BasicInformation();
@@ -108,7 +111,9 @@ public class WebsiteCatalog {
             } else {
                 if(raw!=null&&!(raw instanceof String))throw error(HttpStatus.BAD_REQUEST,"文本字段格式错误");
                 String value=raw==null?"":type.equals("password")?raw.toString():raw.toString().trim();
-                if(Boolean.TRUE.equals(field.get("required"))&&value.isBlank()||value.length()>(type.equals("textarea")?4000:1000))throw error(HttpStatus.BAD_REQUEST,"请检查必填字段及长度");
+                int maxLength=field.get("maxLength") instanceof Number limit?limit.intValue():(type.equals("textarea")?4000:1000);
+                if(Boolean.TRUE.equals(field.get("required"))&&value.isBlank())throw error(HttpStatus.BAD_REQUEST,"请检查必填字段");
+                if(value.length()>maxLength)throw error(HttpStatus.BAD_REQUEST,Objects.toString(field.get("label"),"字段")+"不能超过"+maxLength+"个字符");
                 if(type.equals("image"))value=WebsiteMedia.safeImage(value);
                 if(type.equals("link"))value=WebsiteMedia.safeLink(value);
                 if(type.equals("password")) {
@@ -124,7 +129,7 @@ public class WebsiteCatalog {
             String username=Objects.toString(clean.get("userName"),"");
             if(!username.matches("[a-zA-Z0-9_-]{3,40}"))throw error(HttpStatus.BAD_REQUEST,"账号需为3至40位字母、数字、下划线或短横线");
             String table=kind.equals("admins")?"Admins":"`User`";
-            if(db.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE userName=? AND id<>?",Integer.class,username,id==null?-1:id)>0)throw error(HttpStatus.CONFLICT,"账号已存在");
+            if(db.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE LOWER(userName)=LOWER(?) AND id<>?",Integer.class,username,id==null?-1:id)>0)throw error(HttpStatus.CONFLICT,"账号已存在");
             if(kind.equals("admins")&&id!=null)checkOwnAccount(previous,Boolean.FALSE.equals(clean.get("enable")),username);
         }
         if(Set.of("orders","locations").contains(kind)&&db.queryForObject("SELECT COUNT(*) FROM `User` WHERE id=? AND isDeleted=0",Integer.class,clean.get("userId"))==0)throw error(HttpStatus.BAD_REQUEST,"请选择有效客户");
@@ -146,19 +151,22 @@ public class WebsiteCatalog {
         if(rows.isEmpty())db.update("INSERT INTO site_catalog_meta(kind,record_id,payload,version) VALUES(?,?,'{}',1)",kind,id);
         return current;
     }
-    private void checkCategoryUnused(int id){if(db.queryForObject("SELECT COUNT(*) FROM Products WHERE categoryId=? AND isDeleted=0",Integer.class,id)>0)throw error(HttpStatus.CONFLICT,"此分类仍有关联产品，请先调整产品分类");}
+    private void checkCategoryUnused(int id){
+        db.queryForList("SELECT id FROM ProductCategories WHERE id=? AND isDeleted=0 FOR UPDATE",Integer.class,id);
+        if(!db.queryForList("SELECT id FROM Products WHERE categoryId=? AND isDeleted=0 FOR UPDATE",Integer.class,id).isEmpty())throw error(HttpStatus.CONFLICT,"此分类仍有关联产品，请先调整产品分类");
+    }
     private void checkOwnAccount(Object previous,boolean disabling,String newName) {
         String own=SecurityContextHolder.getContext().getAuthentication().getName();
         String oldName=json.convertValue(previous,Map.class).get("userName").toString();
-        if(oldName.equals(own)&&(disabling||!newName.equals(own)))throw error(HttpStatus.CONFLICT,"不能停用、删除或重命名当前登录账号");
-        if(disabling&&db.queryForObject("SELECT COUNT(*) FROM Admins WHERE isEnable=1 AND isDeleted=0",Integer.class)<=1)throw error(HttpStatus.CONFLICT,"至少保留一位可用管理员");
+        if(oldName.equalsIgnoreCase(own)&&(disabling||!newName.equalsIgnoreCase(own)))throw error(HttpStatus.CONFLICT,"不能停用、删除或重命名当前登录账号");
+        if(disabling&&db.queryForList("SELECT id FROM Admins WHERE isEnable=1 AND isDeleted=0 FOR UPDATE",Integer.class).size()<=1)throw error(HttpStatus.CONFLICT,"至少保留一位可用管理员");
     }
     @Transactional public void delete(String kind,int id,long version) {
         var previous=invoke(kind,"get",id);if(previous==null)throw error(HttpStatus.NOT_FOUND,"记录不存在");lock(kind,id,version);
         if(kind.equals("categories"))checkCategoryUnused(id);
         if(kind.equals("admins"))checkOwnAccount(previous,true,Objects.toString(json.convertValue(previous,Map.class).get("userName")));
-        if(kind.equals("users")&&db.queryForObject("SELECT COUNT(*) FROM Orders WHERE userId=?",Integer.class,id)>0)throw error(HttpStatus.CONFLICT,"此客户仍有关联订单");
-        if(kind.equals("users")&&db.queryForObject("SELECT COUNT(*) FROM user_location WHERE user_id=?",Integer.class,id)>0)throw error(HttpStatus.CONFLICT,"此客户仍有关联地址");
+        if(kind.equals("users")&&!db.queryForList("SELECT id FROM Orders WHERE userId=? FOR UPDATE",Integer.class,id).isEmpty())throw error(HttpStatus.CONFLICT,"此客户仍有关联订单");
+        if(kind.equals("users")&&!db.queryForList("SELECT id FROM user_location WHERE user_id=? FOR UPDATE",Integer.class,id).isEmpty())throw error(HttpStatus.CONFLICT,"此客户仍有关联地址");
         invoke(kind,"delete",id);db.update("DELETE FROM site_catalog_meta WHERE kind=? AND record_id=?",kind,id);
         if(kind.equals("admins"))revokeAfterCommit(Objects.toString(json.convertValue(previous,Map.class).get("userName")));
     }

@@ -111,10 +111,12 @@ Component({
           this.setData({ visible: false, loading: false, seriesList: [] });
           return;
         }
+        const multiUnits = raw.length > new Set(raw.map(s => s.itemId + '|' + s.metric)).size;
         const seriesList = raw.map((s, idx) => {
           const cName = CAT_NAMES[s.category] || s.category;
           const displayName = seriesDisplayName(s);
-          const tabTitle = itemId ? (s.metricLabel || displayName) : (displayName + ' · ' + cName);
+          const baseTitle = itemId ? (s.metricLabel || displayName) : (displayName + ' · ' + cName);
+          const tabTitle = multiUnits && s.unit ? baseTitle + ' (' + s.unit + ')' : baseTitle;
           return Object.assign({}, s, {
             displayName,
             key: s.itemId + '-' + s.metric + '-' + s.basis + '-' + idx,
@@ -155,10 +157,11 @@ Component({
       const points = series.points || [];
       const numeric = points.filter(p => pointNumericValue(p) != null);
       const quote = series.currentQuote || {};
+      const quoteUnit = quote.unit || series.unit;
       const quoteText = quote.price != null
-        ? '当前挂牌 ¥' + formatYuan(quote.price) + ' ' + series.unit
+        ? '当前挂牌 ¥' + formatYuan(quote.price) + ' ' + quoteUnit
         : (quote.priceMode === 'range' && quote.minPrice != null && quote.maxPrice != null)
-          ? '当前参考区间 ¥' + formatYuan(quote.minPrice) + '–' + formatYuan(quote.maxPrice) + ' ' + series.unit
+          ? '当前参考区间 ¥' + formatYuan(quote.minPrice) + '–' + formatYuan(quote.maxPrice) + ' ' + quoteUnit
           : '当前暂无公开报价';
       const subtitleText = (series.displayName || series.name) + ' · ' + quoteText;
       const idx = pointIdx >= 0 && pointIdx < points.length ? pointIdx : points.length - 1;
