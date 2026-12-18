@@ -42,3 +42,32 @@ test('后台新增修改和上下架自动更新已打开的官网，保留筛�
     await visitor.close();
   }
 });
+
+test('后台月价修改同步到已打开的算力市场，刷新后仍生效', async ({page, context}) => {
+  await manager(page);
+  const visitor = await context.newPage();
+  await visitor.goto('/#/market');
+  const price = visitor.locator('[data-gpu="gpu-4090d"] .market-card-price');
+  await expect(price).toBeVisible();
+  await page.goto('/admin.html#/market');
+  const edit = page.locator('[data-market-admin-edit="gpu-4090d"]');
+  const field = page.locator('#market-edit-form [name="monthly8"]');
+  const save = async value => {
+    await field.fill(value);
+    await page.locator('#market-edit-form button[type="submit"]').click();
+    await expect(field).toHaveCount(0);
+  };
+  await edit.click();
+  const original = await field.inputValue();
+  const updated = Number(original) === 7600 ? '7680' : '7600';
+  try {
+    await save(updated);
+    await expect(price).toContainText(String(Number(updated) / 8));
+    await visitor.reload();
+    await expect(price).toContainText(String(Number(updated) / 8));
+  } finally {
+    await edit.click();
+    await save(original);
+    await visitor.close();
+  }
+});

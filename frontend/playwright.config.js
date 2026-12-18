@@ -1,4 +1,8 @@
 import { defineConfig } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+// The isolated test server and its Playwright workers share one initialization token.
+process.env.XGSZ_AUTH_SETUPTOKEN ||= randomUUID();
 
 export default defineConfig({
   testDir: './tests',

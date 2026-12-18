@@ -83,3 +83,34 @@ test('从产品详情转入咨询仍锁定背景，且电话必须含有效数�
   await dialog.getByRole('button', { name: '提交需求' }).click();
   await expect(dialog.getByRole('heading', { name: '聊聊您的需求' })).toBeVisible();
 });
+
+test('首页可试算租赁费用，手机菜单可收起且横屏能到达末项', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/#/');
+  const toggle = page.locator('.menu-toggle');
+  const nav = page.locator('.main-nav');
+  await toggle.press('Enter');
+  await expect(nav.locator('a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await nav.getByText('首页').click();
+  await expect(nav).toBeHidden();
+  await toggle.click();
+  await page.locator('.hero-bottom').click();
+  await expect(nav).toBeHidden();
+  await page.locator('.hero-consult').click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: '试算租赁费用' }).click();
+  await expect(page.locator('.market-rental-controls')).toBeVisible();
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /租期/);
+  await page.setViewportSize({ width: 667, height: 320 });
+  await toggle.click();
+  await nav.locator('a').last().click();
+  await expect(page.locator('.contact-page')).toBeVisible();
+  for (const width of [320, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.locator('.site-header').evaluate(el => el.offsetHeight)).toBeLessThan(90);
+  }
+});

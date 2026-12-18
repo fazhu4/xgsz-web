@@ -1,3 +1,4 @@
+import { matchesKeyword } from './market-search.js';
 import { billingModes, marketCategories, quoteGpu, money, formatDisplayYuan } from './market-pricing.js';
 import { api, html } from './content-store.js';
 
@@ -49,15 +50,6 @@ function selectedItem() {
   return categoryItems().find(x => x.id === state.selected) || categoryItems()[0] || null;
 }
 
-function matchesKeyword(item, rawKeyword) {
-  const kw = String(rawKeyword || '').trim().toLowerCase().replace(/\s+/g, '');
-  if (!kw) return true;
-  const aliases = Array.isArray(item.aliases) ? item.aliases.join(' ') : '';
-  const specs = item.specs ? Object.values(item.specs).join(' ') : '';
-  const bag = `${item.name} ${item.model || ''} ${item.brand} ${item.series || ''} ${item.use || ''} ${item.memory ? item.memory + 'GB ' + item.memory + 'G' : ''} ${aliases} ${specs} ${item.id}`;
-  return bag.toLowerCase().replace(/\s+/g, '').includes(kw);
-}
-
 function filtered() {
   const list = categoryItems().filter(item => {
     const brandOk = state.brand === '全部' || item.brand === state.brand;
@@ -90,7 +82,15 @@ function choices(key, values, label) {
   return `<div class="market-filter-row"><span>${label}</span><div role="group" aria-label="${label}">${values.map(value => `<button type="button" data-market-${key}="${html(value)}" aria-pressed="${state[key] === value}">${html(value)}</button>`).join('')}</div></div>`;
 }
 
-export function marketPage({ catalog = [], catalogData = null, settings = {} } = {}) {
+export function marketPage({ catalog = [], catalogData = null, settings = {}, startRental = false } = {}) {
+  if (startRental) {
+    clearTimeout(trendTimer);
+    trendSeq++;
+    Object.assign(state, {
+      category: 'rental', keyword: '', brand: '全部', memory: '全部',
+      selected: null, drawerOpen: false, sort: 'default'
+    });
+  }
   const fallbackRentals = catalog.filter(row => row.published !== false).map(row => ({
     ...row,
     category: 'rental',

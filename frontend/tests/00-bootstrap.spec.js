@@ -5,6 +5,7 @@ test('首次创建管理员、退出、错误密码及重新登录',async({page}
   await expect(page.getByRole('heading',{name:'创建管理员账号'})).toBeVisible();
   await page.getByLabel('管理员账号').fill(credentials.username);
   await page.getByLabel('密码',{exact:true}).fill(credentials.password);
+  await page.getByLabel('初始化口令').fill(process.env.XGSZ_AUTH_SETUPTOKEN);
   await page.getByLabel('确认密码',{exact:true}).fill(credentials.password);
   await page.getByRole('button',{name:'创建账号并进入后台'}).click();
   await expect(page.getByRole('heading',{name:'网站概览'})).toBeVisible();
