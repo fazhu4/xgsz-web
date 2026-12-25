@@ -25,25 +25,12 @@
 
 1. 打开微信开发者工具，选择“导入项目”。
 2. 目录选择本仓库的 `miniprogram/`。
-3. 将 `project.config.json` 中的 `appid` 从 `touristappid` 替换成实际小程序 AppID。
-4. 开发阶段在“详情 → 本地设置”勾选“不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书”。
-5. 直接编译即可；首次打开会从 `config.js` 配置的后端读取内容。
+3. 核对项目 AppID 与目标小程序一致。
+4. 配好下方域名后，保持合法域名校验开启，刷新项目配置并重新编译。
 
 ## 后端地址
 
-`config.js` 按小程序环境自动选择地址：
-
-```js
-develop: 'http://127.0.0.1:8080',
-trial:   'https://your-domain.example.com',
-release: 'https://your-domain.example.com'
-```
-
-- 开发者工具本地调试使用 `develop`。真机调试时，`127.0.0.1` 指向手机自身，请改成电脑局域网地址，或使用已备案的 HTTPS 域名。
-- 体验版和正式版必须使用 HTTPS 域名，并在微信公众平台配置：
-  - request 合法域名：后端 API 域名
-  - downloadFile 合法域名：后端图片/素材域名（内容中的 `/assets/...`、`/media/...` 会解析到同一域名）
-- 生产后端需监听可访问地址，例如 `XGSZ_BIND=0.0.0.0`，并确保反向代理转发 `/api`、`/assets`、`/media`。
+开发版、体验版和正式版共用 `https://main.xgzs.tech`。在微信公众平台的服务器域名中，`request` 和 `downloadFile` 两项均填写该地址，不带路径或末尾斜杠。接口和相对图片路径由小程序自动拼接。开发版也连接线上，提交咨询会写入正式后台。
 
 ## 接口
 
@@ -77,7 +64,6 @@ release: 'https://your-domain.example.com'
 
 尚未完成的部分：
 
-- 使用真实小程序 AppID 替换 `touristappid`。
-- 配置公司正式 HTTPS 域名，并在微信公众平台设置 `request`、`downloadFile` 合法域名。
+- 核对 AppID、备案状态和微信公众平台两项合法域名。
 - 使用微信开发者工具真机调试，以及 iOS、Android 和移动网络下的体验版验证。
 - 填写隐私保护指引、配置体验成员、上传代码、提交审核并发布正式版。
